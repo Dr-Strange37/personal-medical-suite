@@ -9,19 +9,6 @@
 <link rel="manifest" href="./manifest.json">
 <style>
 * { box-sizing:border-box; }
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .then(registration => {
-        console.log("Offline system ready", registration.scope);
-      })
-      .catch(error => {
-        console.error("Offline setup failed:", error);
-      });
-  });
-}
-</script>
   body {
   margin:0;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
@@ -296,6 +283,18 @@ function render(patients, target, limit) {
 
 document.getElementById("search").addEventListener("input", refresh);
 </script>
-
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(registration => {
+        console.log("Offline system ready", registration.scope);
+      })
+      .catch(error => {
+        console.error("Offline setup failed:", error);
+      });
+  });
+}
+</script>
 </body>
 </html>
