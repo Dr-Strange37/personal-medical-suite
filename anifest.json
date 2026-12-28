@@ -1,0 +1,13 @@
+
+{
+  "name": "Personal Medical Suite",
+  "short_name": "Medical Suite",
+  "description": "Personal Offline Medical Management System",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6fa",
+  "theme_color": "#10243a",
+  "categories": ["medical", "productivity"]
+}
