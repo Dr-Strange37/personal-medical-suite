@@ -31,7 +31,7 @@ nav button{white-space:nowrap}
 main{max-width:1400px}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
 #editor{min-height:260px;border:1px solid #9ba9b7;border-radius:4px;padding:8px;background:#fff;color:#111}
-dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
+dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
 .row{display:flex;gap:6px;flex-wrap:wrap}.row input[type=checkbox]{width:auto}
 #files img{max-width:120px;margin:4px}
 @media print{
@@ -327,7 +327,11 @@ async function openDrugDatabase(){
  const results=el('div',{className:'stack'}),personal=el('div',{className:'stack'});
  const generic=el('input',{placeholder:'Generic name *'}),brand=el('input',{placeholder:'Brand name'}),strength=el('input',{placeholder:'Strength'}),form=el('input',{placeholder:'Dosage form'}),company=el('input',{placeholder:'Manufacturer'}),price=el('input',{placeholder:'Pack / price'}),source=el('input',{placeholder:'Notes / source checked'});
  const add=el('button',{textContent:'Add personal medicine'});
- const searchBox=el('div',{className:'stack'});searchBox.append(el('h3',{textContent:'National registered medicine catalogue'}),status,importButton,search,system,results);
+ const searchBox=el('div',{className:'stack'});
+ const datasetNote=el('p',{className:'subtle',textContent:'BDMedData / DGDA-derived snapshot: December 2025. The dataset contains 51,755 registered product records: 35,015 Allopathic, 8,263 Unani, 5,138 Ayurvedic, 2,481 Homeopathic / Biochemic and 858 Herbal. This is not a live update. Listed prices may be outdated; verify current price and registration before use. Human and veterinary products are labelled separately.'});
+ const sources=el('div',{className:'row'});
+ [['BDMedData source, methods and licence','https://ccds.ai/projects/BDMedData'],['Curex live brand directory (not imported)','https://curex.bd/brands'],['DGHS FHIR registered-drug terminology','https://fhir.dghs.gov.bd/core/0.4.7/ValueSet-dgda-registered-drugs.html']].forEach(([label,url])=>{const a=el('a',{textContent:label});a.href=url;a.target='_blank';a.rel='noopener noreferrer';sources.append(a)});
+ searchBox.append(el('h3',{textContent:'National registered medicine catalogue'}),status,importButton,datasetNote,sources,search,system,results);
  const personalForm=el('div',{className:'stack'});personalForm.append(el('h3',{textContent:'Add personal medicine entry'}),generic,brand,strength,form,company,price,source,add);
  const personalBox=el('div',{className:'stack'});personalBox.append(el('h3',{textContent:'My personal medicine entries'}),personal);
  show('Drug Database',searchBox,personalForm,personalBox);
