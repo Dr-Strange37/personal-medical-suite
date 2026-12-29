@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v42")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v43")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -264,34 +264,43 @@ async function renderPrescriptions(){
  contextCard.classList.add("rx-context-card");contextCard.append(contextGrid);editor.append(contextCard);
  const calcCard=panel("Clinical calculators & date tools","Reference calculations only — verify inputs and interpret clinically. No calculator makes a diagnosis or prescribes treatment.");
  const calcGrid=node("div","clinical-grid rx-calculator-grid");
- const calcField=(label,id,type="number",placeholder="")=>{const w=field(label,id,type,placeholder);calcGrid.append(w);return w.querySelector("input,textarea")};
+ const calcTabBar=node("div","rx-calc-tabs");const calcGroups={};let calcGroup=null;let activeCalcTab="bmi";
+ const startCalcGroup=(key,label)=>{const b=btn(label,key==="bmi"?"small-btn active":"small-btn",()=>{activeCalcTab=key;Object.entries(calcGroups).forEach(([k,p])=>p.hidden=k!==key);Object.entries(calcTabButtons).forEach(([k,x])=>x.classList.toggle("active",k===key))});calcTabButtons[key]=b;calcTabBar.append(b);const p=node("div","clinical-grid rx-calc-panel");p.hidden=key!=="bmi";calcGroups[key]=p;calcGrid.append(p);calcGroup=p};
+ const calcTabButtons={};
+ const calcField=(label,id,type="number",placeholder="")=>{const w=field(label,id,type,placeholder);calcGroup.append(w);return w.querySelector("input,textarea")};
+ startCalcGroup("bmi","BMI");
  const calcAge=calcField("Age (years)","rxCalcAge","number","Adult calculations only");
  const calcWeight=calcField("Weight (kg)","rxCalcWeight","number","kg");
  const calcHeight=calcField("Height (cm)","rxCalcHeight","number","cm");
  const calcBmi=calcField("BMI (adult)","rxCalcBmi","text","kg/m²");calcBmi.readOnly=true;
  const calcBmiClass=calcField("Adult BMI category","rxCalcBmiClass","text","Calculated category");calcBmiClass.readOnly=true;
- calcGrid.append(node("p","notice","Adult BMI categories must not be used for children/adolescents or pregnancy. For children, use age- and sex-specific growth charts."));
+ calcGroup.append(node("p","notice","Adult BMI categories must not be used for children/adolescents or pregnancy. For children, use age- and sex-specific growth charts."));
+ startCalcGroup("bmr","BMR");
  const calcBmrWeight=calcField("BMR weight (kg)","rxCalcBmrWeight","number","kg");
  const calcBmrHeight=calcField("BMR height (cm)","rxCalcBmrHeight","number","cm");
  const calcBmrAge=calcField("BMR age (years)","rxCalcBmrAge","number","Adult age");
- const calcBmrSexWrap=selectField("BMR equation sex parameter","rxCalcBmrSex",[["male","Male"],["female","Female"]]);calcGrid.append(calcBmrSexWrap);
+ const calcBmrSexWrap=selectField("BMR equation sex parameter","rxCalcBmrSex",[["male","Male"],["female","Female"]]);calcGroup.append(calcBmrSexWrap);
  const calcActivityWrap=selectField("Activity factor","rxCalcActivity",[["1.2","Sedentary"],["1.375","Light"],["1.55","Moderate"],["1.725","Very active"],["1.9","Extra active"]]);calcGrid.append(calcActivityWrap);
  const calcBmr=calcField("Estimated BMR (kcal/day)","rxCalcBmr","text","kcal/day");calcBmr.readOnly=true;
  const calcTdee=calcField("Estimated maintenance energy (kcal/day)","rxCalcTdee","text","kcal/day");calcTdee.readOnly=true;
- calcGrid.append(node("p","notice","Adult Mifflin–St Jeor estimate only. Not validated for children, pregnancy, critical illness or individual nutrition prescription."));
+ calcGroup.append(node("p","notice","Adult Mifflin–St Jeor estimate only. Not validated for children, pregnancy, critical illness or individual nutrition prescription."));
+ startCalcGroup("insulin","Insulin");
  const calcInsWeight=calcField("Insulin reference weight (kg)","rxCalcInsWeight","number","kg");
  const calcInsUnits=calcField("Clinician-entered units/kg","rxCalcInsUnits","number","Enter a prescribed value");
  const calcInsTotal=calcField("Arithmetic total (units)","rxCalcInsTotal","text","Calculated only");calcInsTotal.readOnly=true;
- calcGrid.append(node("p","notice","Arithmetic aid only. No default dose or split is suggested. Insulin dose selection and regimen require an independent clinician decision; do not copy this calculation into a prescription without verification."));
+ calcGroup.append(node("p","notice","Arithmetic aid only. No default dose or split is suggested. Insulin dose selection and regimen require an independent clinician decision; do not copy this calculation into a prescription without verification."));
+ startCalcGroup("edd","EDD");
  const calcLmp=calcField("LMP date","rxCalcLmp","date","");
  const calcGest=calcField("Gestational age today","rxCalcGest","text","weeks + days");calcGest.readOnly=true;
  const calcEdd=calcField("Estimated date of delivery (LMP)","rxCalcEdd","date","");calcEdd.readOnly=true;
- calcGrid.append(node("p","notice","Z-score is not auto-calculated. A validated WHO growth-standard dataset and age/sex-specific method are required; do not substitute adult BMI or a rough formula."));
+ startCalcGroup("zscore","Z-Score");
+ const calcZscore=calcField("WHO Z-score (manual entry)","rxCalcZscore","text","Enter only from a validated chart");calcZscore.addEventListener("input",()=>{contextFields.zScore.value=calcZscore.value;markDirty()});
+ calcGroup.append(node("p","notice","Automatic Z-score calculation is not enabled. Use a validated WHO growth standard and age/sex-specific chart; do not substitute adult BMI or a rough formula."));
  const calcBmiUpdate=()=>{const w=Number(calcWeight.value),h=Number(calcHeight.value),age=Number(calcAge.value);calcBmi.value=w>0&&h>0?(w/((h/100)**2)).toFixed(1):"";contextFields.bmi.value=calcBmi.value;if(w>0)contextFields.weight.value=String(w);if(h>0)contextFields.height.value=String(h);if(!age){calcBmiClass.value="Enter age first";contextFields.weightClass.value="";contextFields.idealWeight.value="";return}if(age<18){calcBmiClass.value="Use paediatric growth chart";contextFields.weightClass.value="Paediatric — use growth chart";contextFields.idealWeight.value="";return}const v=Number(calcBmi.value);calcBmiClass.value=!v?"":v<18.5?"Underweight":v<25?"Normal":v<30?"Overweight":v<35?"Obesity class I":v<40?"Obesity class II":"Obesity class III";contextFields.weightClass.value=calcBmiClass.value;contextFields.idealWeight.value=h>0?(23*(h/100)**2).toFixed(1):""};
  const calcBmrUpdate=()=>{const w=Number(calcBmrWeight.value),h=Number(calcBmrHeight.value),age=Number(calcBmrAge.value),sex=calcBmrSexWrap.querySelector("select").value,activity=Number(calcActivityWrap.querySelector("select").value);if(w<=0||h<=0||age<18){calcBmr.value="";calcTdee.value="";contextFields.bmr.value="";return}const base=10*w+6.25*h-5*age+(sex==="male"?5:-161);calcBmr.value=Math.round(base).toString();calcTdee.value=Math.round(base*activity).toString();contextFields.bmr.value=calcBmr.value+" kcal/day"};
  const calcEddUpdate=()=>{if(!calcLmp.value){calcGest.value="";calcEdd.value="";contextFields.edd.value="";return}const d=new Date(calcLmp.value+"T12:00:00");if(Number.isNaN(d.getTime()))return;const due=new Date(d);due.setDate(due.getDate()+280);calcEdd.value=due.toISOString().slice(0,10);contextFields.edd.value=calcEdd.value;const days=Math.max(0,Math.floor((new Date(today()+"T12:00:00")-d)/86400000));calcGest.value=Math.floor(days/7)+" weeks + "+(days%7)+" days"};
  const calcCopy=btn("Copy weight / height from examination","small-btn",()=>{calcWeight.value=weight.value||"";calcHeight.value=height.value||"";calcBmrWeight.value=weight.value||"";calcBmrHeight.value=height.value||"";calcBmiUpdate();calcBmrUpdate()});
- const calcActions=node("div","form-actions");calcActions.append(calcCopy);calcCard.append(calcGrid,calcActions);calcCard.classList.add("rx-calculator-card");editor.append(calcCard);
+ const calcActions=node("div","form-actions");calcActions.append(calcCopy);calcCard.append(calcTabBar,calcGrid,calcActions);calcCard.classList.add("rx-calculator-card");editor.append(calcCard);
  [calcWeight,calcHeight,calcAge].forEach(el=>el.addEventListener("input",calcBmiUpdate));
  [calcBmrWeight,calcBmrHeight,calcBmrAge].forEach(el=>el.addEventListener("input",calcBmrUpdate));[calcBmrSexWrap,calcActivityWrap].forEach(w=>w.querySelector("select").addEventListener("change",calcBmrUpdate));
  [calcInsWeight,calcInsUnits].forEach(el=>el.addEventListener("input",()=>{const a=Number(calcInsWeight.value),b=Number(calcInsUnits.value);calcInsTotal.value=a>0&&b>0?(a*b).toFixed(2):""}));
