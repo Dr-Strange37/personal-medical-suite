@@ -1,4 +1,4 @@
-const CACHE_NAME = "medical-suite-v34";
+const CACHE_NAME = "medical-suite-v35";
 const APP_FILES = [
   "./",
   "./index.html",
