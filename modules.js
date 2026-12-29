@@ -33,7 +33,7 @@ function normalizeCatalogueRecord(row,system){
  const systemNames={allopathic:"Allopathic",ayurvedic:"Ayurvedic",herbal:"Herbal",homeopathic_and_biochemic:"Homeopathic / Biochemic",unani:"Unani"};
  const recordKey=system+"|"+(dar||[brand,generic,strength,form,manufacturer].join("|"));
  const fields=[brand,generic,strength,form,manufacturer,dar].filter(Boolean);
- const searchTerms=Array.from(new Set(fields.flatMap(x=>{const v=x.toLowerCase().trim();return [v,...v.split(/\\s+/)]})));
+ const searchTerms=Array.from(new Set(fields.flatMap(x=>{const v=x.toLowerCase().trim();return [v,...v.split(/\s+/)]})));
  return {recordKey,system,systemName:systemNames[system]||system,brand,generic,strength,form,manufacturer,dar,priceBDT,priceRaw:rawPrice,useFor:String(row["Use for"]||"").trim(),searchTerms,searchText:fields.join(" ").toLowerCase(),source:"BDMedData / DGDA",snapshotDate:"2025-12"};
 }
 async function importMedicineCatalogue(status,button){
