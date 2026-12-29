@@ -75,7 +75,7 @@ async function updateDashboard(){
  const counts=await Promise.all(["patients","visits","followups","appointments","prescriptions"].map(getAll));
  const statNumbers=document.querySelectorAll("#dashboard .stat-number");
  if(statNumbers[1])statNumbers[1].textContent=counts[1].filter(v=>v.date===today()).length;
- if(statNumbers[2])statNumbers[2].textContent=counts[2].filter(v=>v.status!=="completed"&&v.dueDate>=today()).length;
+ if(statNumbers[2])statNumbers[2].textContent=counts[2].filter(v=>v.status!=="completed").length;
  const stats=document.querySelectorAll("#dashboard .stat-foot");if(stats[1])stats[1].textContent="Visits recorded today";if(stats[2])stats[2].textContent="Pending review";
  const grid=$("dashboard");const recentCards=grid.querySelectorAll(".grid-two .card");if(recentCards[0]){const latest=counts[0].slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);const target=recentCards[0].querySelector("#recent");if(target){target.replaceChildren();if(!latest.length)target.append(node("div","empty","No patients registered yet."));latest.forEach(p=>target.append(cardRow(p.name||"Patient",["#"+p.id,p.age? p.age+" years":"",p.phone].filter(Boolean).join(" · "),[btn("Open","small-btn",()=>openProfile(p.id))])))}} 
 }
