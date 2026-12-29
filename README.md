@@ -40,3 +40,12 @@ Personal offline prescription and medical management app
 - New patients receive a deterministic human-readable registration number in the format **SHF-YYYY-000001**, derived from the auto-incremented patient ID. Existing patients retain their original IDs; missing registration numbers are generated for display and when that patient is next edited.
 - Patient profiles now show patient ID, registration number, and address. Existing patient records are updated additively; no store clearing or schema migration.
 - Latest IndexedDB schema remains **7**. Service worker and importer cache remain aligned at **medical-suite-v21**. PWA manifest name is **Shifa**.
+
+
+## Shifa chamber workflow and prescription-pad update (2026-12-29)
+- Appointments now support patient lookup by name, mobile, registration number, ID and address; chamber/date-specific automatic serial numbers; new/follow-up/report-review/procedure visit types; scheduled/arrived/completed/cancelled statuses; daily queue counts; print-ready serial tokens; and searchable appointment history.
+- Serial numbers are not reused after a cancellation within the same chamber/date. Existing appointments without serials remain visible in history.
+- Added local doctor/chamber profile fields (doctor, qualification, BMDC registration, chamber, address, phone, custom pad header and footer) in Settings. New prescription forms can reuse saved practice details.
+- Prescription printing now supports custom-header or blank-paper layout, and includes patient demographic/registration details. Previously saved prescriptions remain compatible; older records use the default print layout.
+- Medicine catalogue matching now includes the dataset's "Use for" indication text, in addition to brand, generic, strength, form, manufacturer and DAR. Diagnosis suggestions are derived only from the user's previously saved local clinical records and prescriptions.
+- No IndexedDB schema change: version **7**. Service Worker and importer cache aligned at **medical-suite-v22**.
