@@ -321,7 +321,7 @@ async function recordFromBackup(value){if(value&&value.__blob)return new Blob([b
 async function deriveBackupKey(pass,salt){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 function downloadFile(name,content){const url=URL.createObjectURL(new Blob([content],{type:"application/json"}));const a=node("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 async function exportEncryptedBackup(pass){
- const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments"];
+ const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments","appMeta"];
  const data={};for(const name of names){data[name]=(await getAll(name)).map(async x=>{const y={...x};if(y.blob)y.blob=await blobToRecord(y.blob);return y});data[name]=await Promise.all(data[name])}
  const payload={format:"PersonalMedicalSuiteEncryptedBackup",version:1,createdAt:new Date().toISOString(),stores:data};
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(pass,salt);
@@ -334,8 +334,8 @@ async function restoreEncryptedBackup(file,pass){
  const key=await deriveBackupKey(pass,b64ToBytes(envelope.salt));let plain;
  try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.iv)},key,b64ToBytes(envelope.ciphertext))}catch(e){throw Error("Incorrect passphrase or damaged backup")}
  const payload=JSON.parse(new TextDecoder().decode(plain));if(payload.format!=="PersonalMedicalSuiteEncryptedBackup"||payload.version!==1||!payload.stores)throw Error("Backup contents are invalid");
- const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments"];
- for(const name of names){if(!Array.isArray(payload.stores[name])){if(name==="payments")payload.stores[name]=[];else throw Error("Backup is missing "+name)}}
+ const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments","appMeta"];
+ for(const name of names){if(!Array.isArray(payload.stores[name])){if(name==="payments"||name==="appMeta")payload.stores[name]=[];else throw Error("Backup is missing "+name)}}
  const restored={};for(const name of names)restored[name]=await Promise.all(payload.stores[name].map(async x=>{const y={...x};if(y.blob)y.blob=await recordFromBackup(y.blob);return y}));
  if(!confirm("Restore this encrypted backup? Existing patient, visit, clinical and module records on this device will be replaced. This cannot be undone."))return false;
  await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
