@@ -122,6 +122,7 @@ function renderBackupSettings(){
  section.append(c);
 }
 
+window.refreshMedicalModules=renderAll;window.refreshDashboard=updateDashboard;
 function boot(){if(typeof db!=="undefined"&&db)try{db.close()}catch(e){}const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=e=>{const d=e.target.result;const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};Object.entries(defs).forEach(([name,indexes])=>{let st;if(!d.objectStoreNames.contains(name))st=d.createObjectStore(name,{keyPath:"id",autoIncrement:true});else st=e.target.transaction.objectStore(name);indexes.forEach(([idx,path])=>{if(!st.indexNames.contains(idx))st.createIndex(idx,path,{unique:false})})})};req.onsuccess=async()=>{db=req.result;db.onversionchange=()=>db.close();ready=true;try{renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}};req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"}}
 window.addEventListener("load",boot);
 })();
