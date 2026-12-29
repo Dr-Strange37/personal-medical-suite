@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const DB_NAME="PersonalMedicalSuite", DB_VERSION=7;
+const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
 let ready=false, activePatient=null;
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toISOString().slice(0,10);
@@ -269,6 +269,25 @@ async function renderMedicines(){
  function drawLocal(q=""){const filtered=all.filter(m=>[m.generic,m.brand,m.manufacturer,m.strength].join(" ").toLowerCase().includes(q.toLowerCase()));makeList(localList,filtered,"No personal entries added.",m=>cardRow((m.generic||"")+" · "+(m.brand||"No brand"),[m.strength,m.form,m.manufacturer,m.price].filter(Boolean).join(" · ")+(m.source?" · Source: "+m.source:""),[btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this personal medicine entry?")){await remove("medicines",m.id);await renderAll()}})]))}
  drawLocal();localSearch.addEventListener("input",()=>drawLocal(localSearch.value));
 }
+async function renderPayments(){
+ const s=setupSection("payments","Payments & Visit Ledger","Track consultation fees and patient payment history");
+ const patients=await getAll("patients");const appointments=await getAll("appointments");
+ const c=panel("Record a payment","Optional link to a booked appointment or serial");const f=node("form");const g=node("div","clinical-grid");
+ const patientWrap=selectField("Patient *","payPatient",[]);g.append(patientWrap);
+ const dateWrap=field("Payment date *","payDate","date");g.append(dateWrap);
+ const amountWrap=field("Amount (BDT) *","payAmount","number","e.g. 500");g.append(amountWrap);
+ const methodWrap=selectField("Payment method","payMethod",[["cash","Cash"],["bkash","bKash"],["nagad","Nagad"],["rocket","Rocket"],["card","Card"],["bank","Bank transfer"],["other","Other"]]);g.append(methodWrap);
+ const statusWrap=selectField("Payment status","payStatus",[["paid","Paid"],["unpaid","Unpaid"],["refunded","Refunded"]]);g.append(statusWrap);
+ const appointmentWrap=selectField("Related appointment / serial","payAppointment",[["","No linked appointment"]]);g.append(appointmentWrap);
+ const noteWrap=field("Note / reference","payNote","text","Transaction ID or brief note");g.append(noteWrap);
+ f.append(g);const actions=node("div","form-actions");const submit=node("button","primary","Save payment record");submit.type="submit";actions.append(submit);f.append(actions);const notice=node("div","notice","Payment records are stored locally on this device.");f.append(notice);c.append(f);s.append(c);
+ await patientsOptions("payPatient");$("payDate").value=today();
+ const updateAppointments=()=>{const pid=$("payPatient").value;appointmentWrap.querySelector("select").replaceChildren();const none=node("option","","No linked appointment");none.value="";appointmentWrap.querySelector("select").append(none);appointments.filter(a=>String(a.patientId)===String(pid)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).forEach(a=>{const o=node("option","","Serial "+(a.serialLabel||a.serialNo||"—")+" · "+a.date+" · "+(a.chamber||"Main Chamber"));o.value=a.id;appointmentWrap.querySelector("select").append(o)})};$("payPatient").addEventListener("change",updateAppointments);
+ f.addEventListener("submit",async e=>{e.preventDefault();const patientId=Number($("payPatient").value),amount=Number($("payAmount").value);if(!patientId||!$("payDate").value||!Number.isFinite(amount)||amount<0){notice.textContent="Select a patient, date and valid amount.";return}const appointmentId=Number(appointmentWrap.querySelector("select").value)||null;const patient=patients.find(p=>Number(p.id)===patientId);try{await save("payments",{patientId,date:$("payDate").value,amount,method:$("payMethod").value,status:$("payStatus").value,appointmentId,note:$("payNote").value.trim(),patientName:patient?.name||"",createdAt:new Date().toISOString()});f.reset();$("payDate").value=today();updateAppointments();notice.textContent="Payment record saved.";await renderAll()}catch(error){notice.textContent="Could not save payment: "+error.message}});
+ const history=panel("Payment history","Patient-wise consultation and payment ledger");const search=node("input","search");search.placeholder="Search patient, mobile, date or transaction reference";search.style.width="100%";history.append(search);const stats=node("div","stats");history.append(stats);const list=node("div","");history.append(list);s.append(history);
+ const draw=async()=>{const all=await getAll("payments");const q=search.value.trim().toLowerCase();const filtered=all.filter(x=>{const p=patients.find(v=>String(v.id)===String(x.patientId))||{};return [p.name,p.phone,p.regNo,p.id,x.date,x.note,x.method,x.status].join(" ").toLowerCase().includes(q)}).sort((a,b)=>(b.date||"").localeCompare(a.date||""));const paid=all.filter(x=>x.status==="paid").reduce((n,x)=>n+(Number(x.amount)||0),0);const due=all.filter(x=>x.status==="unpaid").reduce((n,x)=>n+(Number(x.amount)||0),0);stats.replaceChildren();[["Total records",all.length],["Collected", "৳"+paid.toLocaleString("en-BD")],["Unpaid", "৳"+due.toLocaleString("en-BD")]].forEach(([label,value])=>{const box=node("div","stat");box.append(node("div","stat-top",label),node("div","stat-number",String(value)));stats.append(box)});makeList(list,filtered,"No payment records found.",x=>{const p=patients.find(v=>String(v.id)===String(x.patientId))||{};return cardRow((p.name||x.patientName||"Patient")+" · ৳"+Number(x.amount||0).toLocaleString("en-BD"),x.date+" · "+x.method+" · "+x.status+(x.note?" · "+x.note:""),[btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this payment record?")){await remove("payments",x.id);await draw()}})])})};
+ search.addEventListener("input",()=>draw().catch(e=>msg(history,e.message)));await draw();
+}
 async function renderInvestigations(){
  const s=setupSection("investigations","Investigations","Record investigation orders and results against a patient");
  const wrap=node("div");s.append(wrap);
@@ -291,7 +310,7 @@ async function updateDashboard(){
  const stats=document.querySelectorAll("#dashboard .stat-foot");if(stats[1])stats[1].textContent="Visits recorded today";if(stats[2])stats[2].textContent="Pending review";
  const grid=$("dashboard");const recentCards=grid.querySelectorAll(".grid-two .card");if(recentCards[0]){const latest=counts[0].slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);const target=recentCards[0].querySelector("#recent");if(target){target.replaceChildren();if(!latest.length)target.append(node("div","empty","No patients registered yet."));latest.forEach(p=>target.append(cardRow(p.name||"Patient",["#"+p.id,p.age? p.age+" years":"",p.phone].filter(Boolean).join(" · "),[btn("Open","small-btn",()=>openProfile(p.id))])))}} 
 }
-async function renderAll(){if(!ready)return;await Promise.all([renderAppointments(),renderPrescriptions(),renderMedicines(),renderInvestigations(),renderReports(),renderFollowups(),updateDashboard()])}
+async function renderAll(){if(!ready)return;await Promise.all([renderAppointments(),renderPayments(),renderPrescriptions(),renderMedicines(),renderInvestigations(),renderReports(),renderFollowups(),updateDashboard()])}
 function openProfile(id){if(typeof window.openProfile==="function")window.openProfile(id)}
 
 async function bytesToB64(buffer){const bytes=new Uint8Array(buffer);let out="";for(let i=0;i<bytes.length;i+=0x8000)out+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(out)}
@@ -301,7 +320,7 @@ async function recordFromBackup(value){if(value&&value.__blob)return new Blob([b
 async function deriveBackupKey(pass,salt){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 function downloadFile(name,content){const url=URL.createObjectURL(new Blob([content],{type:"application/json"}));const a=node("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
 async function exportEncryptedBackup(pass){
- const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups"];
+ const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments"];
  const data={};for(const name of names){data[name]=(await getAll(name)).map(async x=>{const y={...x};if(y.blob)y.blob=await blobToRecord(y.blob);return y});data[name]=await Promise.all(data[name])}
  const payload={format:"PersonalMedicalSuiteEncryptedBackup",version:1,createdAt:new Date().toISOString(),stores:data};
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(pass,salt);
@@ -315,7 +334,7 @@ async function restoreEncryptedBackup(file,pass){
  try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.iv)},key,b64ToBytes(envelope.ciphertext))}catch(e){throw Error("Incorrect passphrase or damaged backup")}
  const payload=JSON.parse(new TextDecoder().decode(plain));if(payload.format!=="PersonalMedicalSuiteEncryptedBackup"||payload.version!==1||!payload.stores)throw Error("Backup contents are invalid");
  const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups"];
- for(const name of names){if(!Array.isArray(payload.stores[name]))throw Error("Backup is missing "+name)}
+ for(const name of names){if(!Array.isArray(payload.stores[name])){if(name==="payments")payload.stores[name]=[];else throw Error("Backup is missing "+name)}}
  const restored={};for(const name of names)restored[name]=await Promise.all(payload.stores[name].map(async x=>{const y={...x};if(y.blob)y.blob=await recordFromBackup(y.blob);return y}));
  if(!confirm("Restore this encrypted backup? Existing patient, visit, clinical and module records on this device will be replaced. This cannot be undone."))return false;
  await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
@@ -352,7 +371,7 @@ function boot(){
  const req=indexedDB.open(DB_NAME,DB_VERSION);
  req.onupgradeneeded=e=>{
   const d=e.target.result;
-  const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};
+  const defs={appointments:[["patientId","patientId"],["date","date"]],payments:[["patientId","patientId"],["date","date"],["appointmentId","appointmentId"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};
   Object.entries(defs).forEach(([name,indexes])=>{let st;if(!d.objectStoreNames.contains(name))st=d.createObjectStore(name,{keyPath:"id",autoIncrement:true});else st=e.target.transaction.objectStore(name);indexes.forEach(([idx,path])=>{if(!st.indexNames.contains(idx))st.createIndex(idx,path,{unique:false})})});
   let cat;if(!d.objectStoreNames.contains("medicineCatalogue"))cat=d.createObjectStore("medicineCatalogue",{keyPath:"recordKey"});else cat=e.target.transaction.objectStore("medicineCatalogue");
   if(!cat.indexNames.contains("system"))cat.createIndex("system","system",{unique:false});
