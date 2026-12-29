@@ -37,13 +37,13 @@ function normalizeCatalogueRecord(row,system){
  return {recordKey,system,systemName:systemNames[system]||system,brand,generic,strength,form,manufacturer,dar,priceBDT,priceRaw:rawPrice,useFor:String(row["Use for"]||"").trim(),searchTerms,searchText:fields.join(" ").toLowerCase(),source:"BDMedData / DGDA",snapshotDate:"2025-12"};
 }
 async function importMedicineCatalogue(status,button){
- button.disabled=true;button.textContent="Downloading and importing…";
+ button.disabled=true;button.textContent="Starting import…";status.setAttribute("role","status");status.textContent="Connecting to the Bangladesh medicine dataset…";
  try{
   const base="./data/bangladesh-medicines/";
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v14")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v16")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
