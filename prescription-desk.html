@@ -250,7 +250,7 @@ async function searchDrugSuggestions(){
   const rows=[],keys=new Set();
   [...personal,...national].forEach(m=>{const key=[m.brand,m.generic,m.strength,m.manufacturer].join('|').toLowerCase();if(!keys.has(key)){keys.add(key);rows.push(m)}});
   renderDrugSuggestions(rows.slice(0,12));
- }catch(error){if(request===drugSuggestRequest)renderDrugSuggestions([{__error:'Drug Database connection error: '+(error.message||'Unknown error')}])}
+ }catch(error){if(request===drugSuggestRequest){drugSuggestRows=[];const box=$('drugSuggest');box.replaceChildren(el('div',{className:'subtle',textContent:'Drug Database connection error: '+(error.message||'Unknown error')}));box.hidden=false;$('drug').setAttribute('aria-expanded','true')}}
 }
 $('drug').addEventListener('input',()=>{clearTimeout(drugSuggestTimer);drugSuggestTimer=setTimeout(searchDrugSuggestions,180)});
 $('drug').addEventListener('focus',()=>{if($('drug').value.trim().length>=2)searchDrugSuggestions()});
@@ -289,7 +289,6 @@ function printRx(noHead) {
     const f = l.querySelector('input,textarea,select');
     l.classList.toggle('empty', !f.value);
   });
-  $('pp').closest('.stack');
   [['past','pp'],['present','pr'],['notes','pn']].forEach(([f,c]) => $(f).parentElement.classList.toggle('skip', !$(c).checked));
   $('eddp').textContent = $('pe').checked ? ($('calc').textContent.match(/EDD: \S+/)?.[0] || '') : '';
   print();
@@ -501,12 +500,10 @@ $('view').onclick = () => {
   copy.querySelectorAll('[contenteditable]').forEach(n => n.contentEditable = false);
   show('প্রিভিউ', ...copy.children);
 };
-fresh();
-</script>
-<script>
 function applyDeskTheme(){document.documentElement.dataset.theme=localStorage.getItem("pms-theme")==="light"?"light":"dark"}
 applyDeskTheme();
 window.addEventListener("storage",event=>{if(event.key==="pms-theme")applyDeskTheme()});
+fresh();
 </script>
 </body>
 </html>
