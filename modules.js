@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v33")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v34")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -205,13 +205,14 @@ async function renderPrescriptions(){
  const g=node("div","clinical-grid rx-clinical-fields");
  const addField=(label,id,type="text",placeholder="")=>{const w=field(label,id,type,placeholder);g.append(w);return w.querySelector("input,textarea")};
  const date=addField("Prescription date","rxDate","date");date.value=today();
+ const appointmentDate=addField("Appointment date","rxAppointmentDate","date");
  const templateWrap=selectField("Clinical template","rxTemplate",[["general","General practice"],["paediatric","Paediatrics"],["medicine","Adult medicine"],["followup","Follow-up / review"],["emergency","Emergency assessment"]]);g.append(templateWrap);
  const doctor=addField("Doctor / qualification / BMDC","rxDoctor","text","Doctor name · MBBS · BMDC registration");doctor.value=[practice?.doctor,practice?.qualification,practice?.bmdc?"BMDC Reg. "+practice.bmdc:""].filter(Boolean).join(" · ");
  const languageWrap=selectField("Prescription language","rxLanguage",[["en","English"],["bn","বাংলা"]]);g.append(languageWrap);
  const complaint=addField("Chief complaints (C/C)","rxComplaint","textarea","Symptoms, duration, relevant positives and negatives");
- const examination=addField("History / examination (H/O & O/E)","rxExamination","textarea","Relevant history, vitals and examination findings");
+ const examination=addField("O/E (Box)","rxExamination","textarea","Examination findings and clinical notes");
  const diagnosis=addField("Disease / Condition / Dx","rxDiagnosis","textarea","Disease, condition or diagnosis");
- const investigations=addField("Investigations / reports","rxInvestigations","textarea","Tests advised, reports reviewed and key results");
+ const investigations=addField("I/X","rxInvestigations","textarea","Investigations advised, reports reviewed and key results");
  const advice=addField("Advice & non-drug management","rxAdvice","textarea","Diet, fluids, activity, counselling and precautions");
  const followup=addField("Follow-up & safety-net advice","rxFollowup","textarea","Review date, danger signs and when to seek urgent care");
  fieldsCard.classList.add("rx-fields-card");fieldsCard.append(g);editor.append(fieldsCard);
@@ -281,6 +282,10 @@ async function renderPrescriptions(){
  applyPadProfile();padProfileSelect.addEventListener("change",applyPadProfile);padCard.classList.add("rx-pad-card");padCard.append(padGrid);editor.append(padCard);
  const medicineCard=panel("Medicine orders (Rx)","Add multiple medicines. Search the local Bangladesh catalogue by brand, generic or indication; manual entry is also allowed.");
  const itemsBox=node("div","rx-medicine-list");const itemForms=[];
+ const drugTemplates=prescriptions.filter(rx=>Array.isArray(rx.items)&&rx.items.length);
+ const drugTemplateWrap=selectField("Get Drug Template","rxDrugTemplate",[["","Select a saved prescription template"],...drugTemplates.map(rx=>[String(rx.id),(rx.patientSnapshot?.name||names.get(String(rx.patientId))||"Patient")+" · "+(rx.date||"")+" · "+rx.items.length+" medicines"])]);
+ const applyDrugTemplate=btn("Get Drug Template","secondary",()=>{const source=drugTemplates.find(rx=>String(rx.id)===drugTemplateWrap.querySelector("select").value);if(!source){msg(medicineCard,"Select a saved prescription to load its medicine template.");return}itemForms.splice(0).forEach(x=>x.remove());source.items.forEach(item=>addItem(item));saveStatus.textContent="Drug template loaded — review every medicine before saving";});
+ medicineCard.append(drugTemplateWrap,applyDrugTemplate);
  const addItem=(data={})=>{
   const item=prescriptionItemRow(w=>{const i=itemForms.indexOf(w);if(i>=0)itemForms.splice(i,1);w.remove();saveStatus.textContent="Unsaved changes"});
   itemForms.push(item);itemsBox.append(item);
@@ -304,7 +309,7 @@ async function renderPrescriptions(){
  [...new Set(suggestionValues)].slice(0,16).forEach(value=>{const b=btn(value,"small-btn",()=>{diagnosis.value=value;saveStatus.textContent="Unsaved changes"});b.style.margin="3px";suggestionBox.append(b)});
  diagnosisSuggestions.classList.add("rx-diagnosis-suggestions");editor.append(diagnosisSuggestions);section.append(editor);
  function markDirty(){saveStatus.textContent="Unsaved changes"}
- [date,doctor,complaint,examination,diagnosis,investigations,advice,followup,printHeader].forEach(el=>el.addEventListener("input",markDirty));
+ [date,appointmentDate,doctor,complaint,examination,diagnosis,investigations,advice,followup,printHeader].forEach(el=>el.addEventListener("input",markDirty));
  [templateWrap,languageWrap,padProfileWrap,printModeWrap,paperWrap].forEach(w=>w.querySelector("select").addEventListener("change",markDirty));
  patientSelect.addEventListener("change",async()=>{
   history.replaceChildren();const p=patients.find(x=>String(x.id)===patientSelect.value);
@@ -321,14 +326,14 @@ async function renderPrescriptions(){
  function resetEditor(){
   editingId=null;currentVisitNo=null;modeLabel.textContent="NEW PRESCRIPTION";saveBtn.textContent="Save prescription";saveStatus.textContent="New prescription";
   patientSelect.value="";search.value="";patientSummary.textContent="Choose a patient to see demographics, allergies and visit history.";history.replaceChildren();
-  [complaint,examination,diagnosis,investigations,advice,followup,...Object.values(contextFields)].forEach(el=>setValue(el,""));richEditor.innerHTML="";date.value=today();templateWrap.querySelector("select").value="general";languageWrap.querySelector("select").value="en";
+  [complaint,examination,diagnosis,investigations,advice,followup,...Object.values(contextFields)].forEach(el=>setValue(el,""));richEditor.innerHTML="";date.value=today();appointmentDate.value="";templateWrap.querySelector("select").value="general";languageWrap.querySelector("select").value="en";
   doctor.value=[practice?.doctor,practice?.qualification,practice?.bmdc?"BMDC Reg. "+practice.bmdc:""].filter(Boolean).join(" · ");
   padProfileSelect.value=String(defaultChamber?.id||padProfiles[0].id);applyPadProfile();printModeWrap.querySelector("select").value="header";paperWrap.querySelector("select").value="A4";
   itemForms.splice(0).forEach(x=>x.remove());addItem();
  }
  function loadPrescription(rx){
   editingId=rx.id;modeLabel.textContent="EDITING SAVED PRESCRIPTION";saveBtn.textContent="Update prescription";saveStatus.textContent="Editing saved prescription";
-  fillPatients("",rx.patientId);patientSelect.value=String(rx.patientId||"");date.value=rx.date||today();templateWrap.querySelector("select").value=rx.template||"general";languageWrap.querySelector("select").value=rx.language||"en";
+  fillPatients("",rx.patientId);patientSelect.value=String(rx.patientId||"");date.value=rx.date||today();appointmentDate.value=rx.appointmentDate||"";templateWrap.querySelector("select").value=rx.template||"general";languageWrap.querySelector("select").value=rx.language||"en";
   doctor.value=rx.doctor||"";complaint.value=rx.complaints||"";examination.value=rx.examination||"";diagnosis.value=rx.diagnosis||"";
   investigations.value=rx.investigations||"";advice.value=rx.advice||"";followup.value=rx.followup||"";richEditor.innerHTML=sanitizeRichHtml(rx.richTextHtml||"");
   Object.entries(contextFields).forEach(([key,el])=>{el.value=rx[key]??""});
@@ -346,7 +351,7 @@ async function renderPrescriptions(){
   const patientId=Number(patientSelect.value);if(!patientId){msg(editor,"Select a patient before previewing.");return}
   const selectedPatient=patients.find(p=>Number(p.id)===patientId);
   const items=itemForms.map(w=>w._read()).filter(x=>Object.values(x).some(Boolean));
-  const previewRecord={patientId,visitNo:currentVisitNo||1,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperWrap.querySelector("select").value,printHeaderEnabled:printModeWrap.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,richTextHtml:sanitizeRichHtml(richEditor.innerHTML),...Object.fromEntries(Object.entries(contextFields).map(([key,el])=>[key,el.value.trim()])),items};
+  const previewRecord={patientId,visitNo:currentVisitNo||1,date:date.value||today(),appointmentDate:appointmentDate.value,template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperWrap.querySelector("select").value,printHeaderEnabled:printModeWrap.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,richTextHtml:sanitizeRichHtml(richEditor.innerHTML),...Object.fromEntries(Object.entries(contextFields).map(([key,el])=>[key,el.value.trim()])),items};
   printPrescription(previewRecord,selectedPatient||previewRecord.patientSnapshot);
  }
  async function saveCurrent(andPrint=false){
@@ -357,7 +362,7 @@ async function renderPrescriptions(){
   if(!items.length&&!advice.value.trim()){if(printWindow)printWindow.close();msg(editor,"Add at least one medicine or enter a non-drug management plan.");return}
   const selectedPatient=patients.find(p=>Number(p.id)===patientId);
   const old=editingId?prescriptions.find(x=>Number(x.id)===Number(editingId)):null;
-  const record={...(old||{}),...(editingId?{id:editingId}:{}),patientId,visitNo:currentVisitNo||old?.visitNo||1,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperWrap.querySelector("select").value,printHeaderEnabled:printModeWrap.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,richTextHtml:sanitizeRichHtml(richEditor.innerHTML),...Object.fromEntries(Object.entries(contextFields).map(([key,el])=>[key,el.value.trim()])),items,updatedAt:new Date().toISOString(),createdAt:old?.createdAt||new Date().toISOString()};
+  const record={...(old||{}),...(editingId?{id:editingId}:{}),patientId,visitNo:currentVisitNo||old?.visitNo||1,date:date.value||today(),appointmentDate:appointmentDate.value,template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperWrap.querySelector("select").value,printHeaderEnabled:printModeWrap.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,richTextHtml:sanitizeRichHtml(richEditor.innerHTML),...Object.fromEntries(Object.entries(contextFields).map(([key,el])=>[key,el.value.trim()])),items,updatedAt:new Date().toISOString(),createdAt:old?.createdAt||new Date().toISOString()};
   try{await save("prescriptions",record);saveStatus.textContent=editingId?"Prescription updated":"Prescription saved";const shouldPrint=andPrint;if(shouldPrint)printPrescription(record,selectedPatient||record.patientSnapshot,printWindow);await renderAll()}catch(error){if(printWindow)printWindow.close();msg(editor,"Could not save prescription: "+(error.message||"database error"))}
  }
  saveBtn.addEventListener("click",()=>saveCurrent(false));
