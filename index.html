@@ -170,6 +170,10 @@
 .rx-rich-editor{min-height:220px}
 @media(max-width:900px){.rx-prescription-editor{grid-template-columns:1fr}.rx-prescription-editor>.rx-fields-card,.rx-prescription-editor>.rx-context-card,.rx-prescription-editor>.rx-medicine-card,.rx-prescription-editor>.rx-calculator-card,.rx-prescription-editor>.rx-rich-card,.rx-prescription-editor>.rx-pad-card,.rx-prescription-editor>.rx-template-card,.rx-prescription-editor>.rx-diagnosis-suggestions,.rx-prescription-editor>.rx-main-actions{grid-column:1;grid-row:auto}}
 @media(max-width:620px){.rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-context-grid,.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:1fr}.rx-prescription-editor .rx-context-grid .field:has(textarea){grid-column:auto}.rx-prescription-editor>.rx-main-actions{position:static}}
+
+.rx-calc-tabs{display:flex;gap:7px;overflow-x:auto;padding:8px 0 12px;border-bottom:1px solid var(--line);scrollbar-width:thin}.rx-calc-tabs button{white-space:nowrap;flex:none}.rx-calc-tabs button.active{background:var(--accent);color:#062026;border-color:var(--accent);font-weight:800}
+.rx-calc-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:12px}.rx-calc-panel[hidden]{display:none}.rx-calc-panel .notice{grid-column:1/-1}
+@media(max-width:900px){.rx-calc-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.rx-calc-panel{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -351,6 +355,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=42"></script>
+<script src="./modules.js?v=43"></script>
 </body>
 </html>
