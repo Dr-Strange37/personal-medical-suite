@@ -232,6 +232,7 @@
  display:grid!important;
  grid-template-columns:minmax(0,27fr) minmax(0,50fr) minmax(0,23fr)!important;
  grid-template-areas:
+  "head head head"
   "toolbar toolbar toolbar"
   "lookup lookup lookup"
   "summary summary summary"
@@ -246,6 +247,7 @@
  min-width:0!important;
 }
 .rx-prescription-editor>*{min-width:0!important;max-width:100%!important}
+.rx-prescription-editor>.card-head{grid-area:head!important;grid-column:auto!important;grid-row:auto!important}
 .rx-prescription-editor>.rx-editor-toolbar{grid-area:toolbar!important}
 .rx-prescription-editor>.rx-patient-lookup{grid-area:lookup!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)!important;gap:8px!important;align-items:end!important}
 .rx-prescription-editor>.rx-patient-lookup>label{grid-column:1/-1!important}
@@ -266,6 +268,7 @@
 .rx-prescription-editor .rx-medicine-list{min-width:0!important}
 @media(min-width:800px) and (max-width:999px){
  .rx-prescription-editor{grid-template-columns:minmax(0,27fr) minmax(0,73fr)!important;grid-template-areas:
+  "head head"
   "toolbar toolbar"
   "lookup lookup"
   "summary summary"
@@ -279,7 +282,7 @@
 }
 @media(max-width:799px){
  .rx-prescription-editor{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:
-  "toolbar" "lookup" "summary" "history" "clinical" "context" "rx" "rich" "templates" "calc" "pad" "diagnosis" "actions"!important}
+  "head" "toolbar" "lookup" "summary" "history" "clinical" "context" "rx" "rich" "templates" "calc" "pad" "diagnosis" "actions"!important}
  .rx-prescription-editor>.rx-patient-lookup{grid-template-columns:minmax(0,1fr)!important}
  .rx-prescription-editor .rx-context-grid .field:has(textarea){grid-column:auto!important}
 }
@@ -469,6 +472,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=51"></script>
+<script src="./modules.js?v=52"></script>
 </body>
 </html>
