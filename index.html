@@ -161,7 +161,7 @@ document.getElementById("menuBtn").addEventListener("click",()=>document.getElem
 function toggleTheme(){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark")}
 document.getElementById("themeBtn").addEventListener("click",toggleTheme);document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
 let editingPatientId=null;let editingCreatedAt=null;let selectedPatientId=null;
-const request=indexedDB.open("PersonalMedicalSuite",4);
+const request=indexedDB.open("PersonalMedicalSuite",6);
 request.onupgradeneeded=event=>{const database=event.target.result;if(!database.objectStoreNames.contains("patients"))database.createObjectStore("patients",{keyPath:"id",autoIncrement:true});if(!database.objectStoreNames.contains("visits")){const visits=database.createObjectStore("visits",{keyPath:"id",autoIncrement:true});visits.createIndex("patientId","patientId",{unique:false})}if(!database.objectStoreNames.contains("clinicalRecords")){const records=database.createObjectStore("clinicalRecords",{keyPath:"id",autoIncrement:true});records.createIndex("patientId","patientId",{unique:false})}if(!database.objectStoreNames.contains("security"))database.createObjectStore("security",{keyPath:"id"});};
 request.onsuccess=event=>{db=event.target.result;document.getElementById("status").textContent="Connected";refresh();initializeLocalLock()};
 request.onerror=()=>{document.getElementById("status").textContent="Error";};
