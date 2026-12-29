@@ -180,7 +180,7 @@ function drawMeds() {
 function calc() {
   const w = +$('wt').value, m = (+$('ft').value*12 + +$('in').value) * 0.0254;
   let out = [];
-  if (w > 0 && m > 0) out.push(\`BMI: \${(w/m/m).toFixed(1)} (BMI 18.5–24.9 অনুযায়ী ওজন \${(18.5*m*m).toFixed(0)}–\${(24.9*m*m).toFixed(0)} kg, প্রাপ্তবয়স্কদের জন্য)\`);
+  if (w > 0 && m > 0) out.push(`BMI: ${(w/m/m).toFixed(1)} (BMI 18.5–24.9 অনুযায়ী ওজন ${(18.5*m*m).toFixed(0)}–${(24.9*m*m).toFixed(0)} kg, প্রাপ্তবয়স্কদের জন্য)`);
   if ($('lmp').value) {
     const d = new Date($('lmp').value);
     d.setDate(d.getDate() + 280);
@@ -203,13 +203,13 @@ function drawRecords() {
   const q = $('search').value.toLowerCase();
   const rows = load('rx-records', []).filter(r => (r.name + ' ' + r.mobile).toLowerCase().includes(q));
   $('records').replaceChildren(...rows.map(r =>
-    item(\`\${r.name} · \${r.date} · \${r.dx}\`, 'খুলুন', () => { fill(r); dlg.close(); scrollTo(0, 0); })));
+    item(`${r.name} · ${r.date} · ${r.dx}`, 'খুলুন', () => { fill(r); dlg.close(); scrollTo(0, 0); })));
 }
 $('add').onclick = () => {
   const name = $('drug').value.trim();
   if (!name) return $('drug').focus();
   const u = $('unit').value;
-  const dur = u === 'চলবে' ? u : $('dur').value && \`\${$('dur').value} \${u}\`;
+  const dur = u === 'চলবে' ? u : $('dur').value && `${$('dur').value} ${u}`;
   meds.push([name, $('dose').value, $('meal').value, dur].filter(Boolean).join(' — '));
   ['drug','dose','dur'].forEach(f => $(f).value = '');
   drawMeds(); $('drug').focus();
@@ -277,7 +277,7 @@ $('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f 
 const filter = () => {
   const q = ['fc','fg','fb'].map(f => $(f).value.toLowerCase());
   const hits = load('rx-drugs', []).filter(d => q.every((x,i) => (d[i] || '').toLowerCase().includes(x)));
-  $('found').replaceChildren(...hits.slice(0,30).map(d => el('button', { textContent:\`\${d[2]} (\${d[1]})\`, onclick:() => { $('drug').value = d[2]; $('dose').focus(); } })));
+  $('found').replaceChildren(...hits.slice(0,30).map(d => el('button', { textContent:`${d[2]} (${d[1]})`, onclick:() => { $('drug').value = d[2]; $('dose').focus(); } })));
 };
 ['fc','fg','fb'].forEach(f => $(f).oninput = filter);
 
@@ -311,15 +311,15 @@ const pages = {
   },
   'পেমেন্ট': () => {
     const all = load('rx-records', []), sum = r => r.reduce((n,x) => n + (+x.fee || 0), 0);
-    show('পেমেন্ট', el('p', { textContent:\`আজ: \${sum(all.filter(r => r.date === today()))} টাকা | মোট: \${sum(all)} টাকা\` }));
+    show('পেমেন্ট', el('p', { textContent:`আজ: ${sum(all.filter(r => r.date === today()))} টাকা | মোট: ${sum(all)} টাকা` }));
   },
   'হেডার এডিট': () => { head.hidden = false; show('হেডার এডিট', head); },
   'পেজ সেটআপ': () => {
     const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
     const m = el('input', { type:'number', value:10 });
-    show('পেজ সেটআপ (মার্জিন mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:\`@page{size:\${size.value};margin:\${+m.value}mm}\` })); dlg.close(); } }));
+    show('পেজ সেটআপ (মার্জিন mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); dlg.close(); } }));
   },
-  'SMS': () => location.href = \`sms:\${$('mobile').value}?&body=\${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}\`,
+  'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
 Object.entries(pages).forEach(([t,f]) => $('menu').append(el('button', { textContent:t, onclick:f })));
 $('view').onclick = () => {
