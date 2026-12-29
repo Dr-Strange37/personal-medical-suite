@@ -40,7 +40,7 @@ jobs:
             const result = cp.spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
             if (result.status !== 0) throw new Error(result.stderr || file + ' failed syntax check');
           }
-          const deskScripts = [...prescriptionDesk.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(match => match[1]).filter(source => source.trim());
+          const deskScripts = [...prescriptionDesk.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).filter(source => source.trim());
           deskScripts.forEach((source, i) => {
             const file = '/tmp/shifa-prescription-desk-' + i + '.js';
             fs.writeFileSync(file, source);
