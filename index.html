@@ -162,7 +162,20 @@ function toggleTheme(){applyTheme(document.documentElement.dataset.theme==="dark
 document.getElementById("themeBtn").addEventListener("click",toggleTheme);document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
 let editingPatientId=null;let editingCreatedAt=null;let selectedPatientId=null;
 const request=indexedDB.open("PersonalMedicalSuite",6);
-request.onupgradeneeded=event=>{const database=event.target.result;if(!database.objectStoreNames.contains("patients"))database.createObjectStore("patients",{keyPath:"id",autoIncrement:true});if(!database.objectStoreNames.contains("visits")){const visits=database.createObjectStore("visits",{keyPath:"id",autoIncrement:true});visits.createIndex("patientId","patientId",{unique:false})}if(!database.objectStoreNames.contains("clinicalRecords")){const records=database.createObjectStore("clinicalRecords",{keyPath:"id",autoIncrement:true});records.createIndex("patientId","patientId",{unique:false})}if(!database.objectStoreNames.contains("security"))database.createObjectStore("security",{keyPath:"id"});};
+const request=indexedDB.open("PersonalMedicalSuite",7);
+request.onupgradeneeded=event=>{
+ const database=event.target.result,tx=event.target.transaction;
+ const ensureStore=(name,keyPath="id",autoIncrement=true)=>database.objectStoreNames.contains(name)?tx.objectStore(name):database.createObjectStore(name,{keyPath,autoIncrement});
+ const ensureIndex=(store,name,path,options={unique:false})=>{if(!store.indexNames.contains(name))store.createIndex(name,path,options)};
+ ensureStore("patients");
+ const visits=ensureStore("visits");ensureIndex(visits,"patientId","patientId");
+ const clinical=ensureStore("clinicalRecords");ensureIndex(clinical,"patientId","patientId");
+ ensureStore("security","id",false);
+ const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};
+ Object.entries(defs).forEach(([name,indexes])=>{const store=ensureStore(name);indexes.forEach(([index,path])=>ensureIndex(store,index,path))});
+ const catalogue=ensureStore("medicineCatalogue","recordKey",false);ensureIndex(catalogue,"system","system");ensureIndex(catalogue,"searchTerms","searchTerms",{unique:false,multiEntry:true});
+ ensureStore("appMeta","key",false);
+};
 request.onsuccess=event=>{db=event.target.result;document.getElementById("status").textContent="Connected";refresh();initializeLocalLock()};
 request.onerror=()=>{document.getElementById("status").textContent="Error";};
 document.getElementById("patientForm").addEventListener("submit",function(event){event.preventDefault();if(!db)return;const form=new FormData(this);const patient={name:String(form.get("name")||"").trim(),age:String(form.get("age")||""),gender:String(form.get("gender")||""),phone:String(form.get("phone")||"").trim(),weight:String(form.get("weight")||""),allergies:String(form.get("allergies")||"").trim()};const tx=db.transaction("patients","readwrite");const store=tx.objectStore("patients");if(editingPatientId!==null){patient.id=editingPatientId;patient.createdAt=editingCreatedAt;store.put(patient)}else{patient.createdAt=new Date().toISOString();store.add(patient)}tx.oncomplete=()=>{editingPatientId=null;editingCreatedAt=null;document.getElementById("message").textContent="Patient saved successfully.";this.reset();document.querySelector("#add h3").textContent="Register New Patient";showSection("patients");if(window.refreshMedicalModules)window.refreshMedicalModules()};tx.onerror=()=>{document.getElementById("message").textContent="Could not save patient. Please try again."}});
