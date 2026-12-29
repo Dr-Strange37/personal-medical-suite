@@ -48,7 +48,7 @@
   <div class="side-note"><span class="status-dot"></span>Local database ready<br>Records stay on this device.</div>
 </aside>
 <main class="main">
-  <header class="topbar"><div style="display:flex;align-items:center;gap:10px"><button class="mobile-menu" id="menuBtn" aria-label="Open menu">☰</button><div><div class="eyebrow">PERSONAL MEDICAL WORKSPACE</div><h1 id="pageTitle">Dashboard</h1></div></div><div class="top-actions"><button class="theme-btn" id="lockBtn" type="button">Lock</button><button class="theme-btn" id="themeBtn">☀ Light mode</button><div class="doctor-pill"><div class="avatar">Dr</div>Doctor Workspace</div></div></header>
+  <header class="topbar"><div style="display:flex;align-items:center;gap:10px"><button class="mobile-menu" id="menuBtn" aria-label="Open menu">☰</button><div><div class="eyebrow">PERSONAL MEDICAL WORKSPACE</div><h1 id="pageTitle">Dashboard</h1></div></div><div class="top-actions"><button class="theme-btn" id="themeBtn">☀ Light mode</button><div class="doctor-pill"><div class="avatar">Dr</div>Doctor Workspace</div></div></header>
   <section class="section active" id="dashboard">
     <div class="welcome"><h2>Welcome back, Doctor</h2><p>Your clinical workspace at a glance. Manage your patients and daily workflow.</p></div>
     <div class="stats">
@@ -80,7 +80,7 @@
 </main>
 </div>
 
-<div class="security-gate" id="securityGate">
+<div class="security-gate" id="securityGate" hidden>
   <div class="security-panel">
     <div class="security-brand"><div class="brand-mark">+</div><div><strong>Personal Medical Suite</strong><div class="subtle">LOCAL ACCESS CONTROL</div></div></div>
     <h2 id="securityTitle">Secure your workspace</h2>
@@ -109,12 +109,47 @@ async function derivePassphraseHash(passphrase,salt){const material=await crypto
 function equalBytes(a,b){if(a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a[i]^b[i];return diff===0}
 function securityRecord(){return new Promise((resolve,reject)=>{const tx=db.transaction("security","readonly");const req=tx.objectStore("security").get("auth");req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)})}
 function saveSecurityRecord(record){return new Promise((resolve,reject)=>{const tx=db.transaction("security","readwrite");tx.objectStore("security").put(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
-async function initializeLocalLock(){try{let record=await securityRecord();const gate=document.getElementById("securityGate");const form=document.getElementById("securityForm");document.getElementById("securityConfirm").hidden=!!record;document.getElementById("securityTitle").textContent=record?"Unlock your workspace":"Secure your workspace";document.getElementById("securityDescription").textContent=record?"Enter your passphrase to continue.":"Create a strong passphrase to protect access to this app on this device. Use at least 10 characters.";document.getElementById("securityPass").autocomplete=record?"current-password":"new-password";document.getElementById("securitySubmit").textContent=record?"Unlock":"Create passphrase";form.onsubmit=async e=>{e.preventDefault();const pass=document.getElementById("securityPass").value;const confirmPass=document.getElementById("securityConfirm").value;const error=document.getElementById("securityError");error.textContent="";if(pass.length<10){error.textContent="Use at least 10 characters.";return}try{if(!record){if(pass!==confirmPass){error.textContent="Passphrases do not match.";return}const salt=crypto.getRandomValues(new Uint8Array(16));const hash=await derivePassphraseHash(pass,salt);await saveSecurityRecord({id:"auth",version:1,salt:bytesToBase64(salt),hash:bytesToBase64(hash),iterations:SECURITY_ITERATIONS,createdAt:new Date().toISOString()});record=await securityRecord()}else{const actual=await derivePassphraseHash(pass,base64ToBytes(record.salt));if(!equalBytes(actual,base64ToBytes(record.hash))){error.textContent="Incorrect passphrase. Please try again.";return}}securityUnlocked=true;gate.hidden=true;document.getElementById("securityPass").value="";document.getElementById("securityConfirm").value="";startIdleLock()}catch(err){error.textContent="Security setup failed. Please reload and try again.";console.error(err)}};}catch(err){document.getElementById("securityError").textContent="Could not initialize local security. Please reload.";console.error(err)}}
-function lockWorkspace(){if(!securityUnlocked)return;securityUnlocked=false;clearTimeout(idleTimer);const gate=document.getElementById("securityGate");gate.hidden=false;document.getElementById("securityTitle").textContent="Workspace locked";document.getElementById("securityDescription").textContent="Enter your passphrase to continue.";document.getElementById("securityConfirm").hidden=true;document.getElementById("securityPass").value="";document.getElementById("securityPass").autocomplete="current-password";document.getElementById("securitySubmit").textContent="Unlock";document.getElementById("securityError").textContent=""}
-function startIdleLock(){clearTimeout(idleTimer);idleTimer=setTimeout(lockWorkspace,5*60*1000)}
-["pointerdown","keydown","touchstart"].forEach(type=>document.addEventListener(type,()=>{if(securityUnlocked)startIdleLock()},{passive:true}));
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&securityUnlocked)lockWorkspace()});
-
+async function initializeLocalLock(){
+  const gate=document.getElementById("securityGate");
+  try{
+    const existing=await securityRecord();
+    if(existing){
+      // A passphrase was already created once on this device.
+      // Do not prompt again or lock on tab/app exit.
+      securityUnlocked=true;
+      gate.hidden=true;
+      return;
+    }
+    gate.hidden=false;
+    document.getElementById("securityConfirm").hidden=false;
+    document.getElementById("securityTitle").textContent="One-time workspace setup";
+    document.getElementById("securityDescription").textContent="Create a passphrase once to finish setting up this app on this device. It will not be requested again.";
+    document.getElementById("securityPass").autocomplete="new-password";
+    document.getElementById("securitySubmit").textContent="Create passphrase";
+    document.getElementById("securityForm").onsubmit=async e=>{
+      e.preventDefault();
+      const pass=document.getElementById("securityPass").value;
+      const confirmPass=document.getElementById("securityConfirm").value;
+      const error=document.getElementById("securityError");
+      error.textContent="";
+      if(pass.length<10){error.textContent="Use at least 10 characters.";return}
+      if(pass!==confirmPass){error.textContent="Passphrases do not match.";return}
+      try{
+        const salt=crypto.getRandomValues(new Uint8Array(16));
+        const hash=await derivePassphraseHash(pass,salt);
+        await saveSecurityRecord({id:"auth",version:1,salt:bytesToBase64(salt),hash:bytesToBase64(hash),iterations:SECURITY_ITERATIONS,createdAt:new Date().toISOString()});
+        securityUnlocked=true;
+        gate.hidden=true;
+        document.getElementById("securityPass").value="";
+        document.getElementById("securityConfirm").value="";
+      }catch(err){error.textContent="Setup failed. Please reload and try again.";console.error(err)}
+    };
+  }catch(err){
+    gate.hidden=false;
+    document.getElementById("securityError").textContent="Could not initialize setup. Please reload.";
+    console.error(err);
+  }
+}
 function applyTheme(theme){document.documentElement.dataset.theme=theme;document.getElementById("themeBtn").textContent=theme==="dark"?"☀ Light mode":"☾ Dark mode";try{localStorage.setItem("pms-theme",theme)}catch(e){}}
 let savedTheme="dark";try{savedTheme=localStorage.getItem("pms-theme")||"dark"}catch(e){}applyTheme(savedTheme);
 function showSection(id){if(id==="add")id="add";sections.forEach(s=>{const el=document.getElementById(s);if(el)el.classList.toggle("active",s===id)});document.querySelectorAll("[data-section]").forEach(b=>b.classList.toggle("active",b.dataset.section===id));document.getElementById("pageTitle").textContent=titles[id]||"Dashboard";document.getElementById("sidebar").classList.remove("open");if(id!=="add")refresh();window.scrollTo(0,0)}
@@ -122,7 +157,7 @@ document.querySelectorAll("[data-section]").forEach(b=>b.addEventListener("click
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showSection(b.dataset.go)));
 document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
 function toggleTheme(){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark")}
-document.getElementById("lockBtn").addEventListener("click",lockWorkspace);document.getElementById("themeBtn").addEventListener("click",toggleTheme);document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
+document.getElementById("themeBtn").addEventListener("click",toggleTheme);document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
 let editingPatientId=null;let editingCreatedAt=null;let selectedPatientId=null;
 const request=indexedDB.open("PersonalMedicalSuite",4);
 request.onupgradeneeded=event=>{const database=event.target.result;if(!database.objectStoreNames.contains("patients"))database.createObjectStore("patients",{keyPath:"id",autoIncrement:true});if(!database.objectStoreNames.contains("visits")){const visits=database.createObjectStore("visits",{keyPath:"id",autoIncrement:true});visits.createIndex("patientId","patientId",{unique:false})}if(!database.objectStoreNames.contains("clinicalRecords")){const records=database.createObjectStore("clinicalRecords",{keyPath:"id",autoIncrement:true});records.createIndex("patientId","patientId",{unique:false})}if(!database.objectStoreNames.contains("security"))database.createObjectStore("security",{keyPath:"id"});};
