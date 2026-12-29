@@ -18,7 +18,7 @@ input,select,textarea,button{font:inherit;font-size:15px;color:var(--text);backg
 textarea{min-height:70px;resize:vertical}
 button{width:auto;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}.date-field{min-width:145px}.date-actions{display:flex;align-items:end;gap:6px;flex-wrap:wrap}.date-actions button{white-space:nowrap}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}.date-line{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap}.date-field{width:180px;min-width:145px}.date-actions{display:flex;align-items:end;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}.date-actions button{white-space:nowrap}
 .two{display:grid;gap:12px}
 @media(min-width:800px){.two{grid-template-columns:1fr 1.6fr}}
 .stack{display:grid;gap:8px;align-content:start}
@@ -52,13 +52,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 </style>
 </head>
 <body>
-<header>
- <div>
-  <button id="save">Save</button>
-  <button id="print">Save & Print</button>
-  <button id="plain">Save & Print (No Header)</button>
- </div>
-</header>
+<header></header>
 <nav id="menu"></nav>
 <main>
  <div id="letterhead"></div>
@@ -70,8 +64,10 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
   <label>Mobile<input id="mobile" inputmode="tel"></label>
   <label>Address<input id="address"></label>
   <label>Registration No.<input id="reg"></label>
-  <label class="date-field">Date<input id="date" type="date"></label>
-  <div class="date-actions"><button id="new" type="button">New Patient</button><button id="view" type="button">Preview</button></div>
+  <div class="date-line">
+   <label class="date-field">Date<input id="date" type="date"></label>
+   <div class="date-actions"><button id="new" type="button">New Patient</button><button id="view" type="button">Preview</button><button id="save" type="button">Save</button><button id="print" type="button">Print</button><button id="plain" type="button">Print (No Header)</button></div>
+  </div>
  </section>
 
  <div class="two">
