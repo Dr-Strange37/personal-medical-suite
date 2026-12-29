@@ -60,6 +60,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
  <section id="pageHost" class="page-host noprint" hidden><div class="page-heading"><h2 id="pageTitle"></h2><button id="pageBack" type="button">Back to Prescription</button></div><div id="pageContent" class="stack"></div></section>
 
  <section class="noprint stack" id="savedRecordsSection">
+  <input id="savedSearch" type="search" placeholder="Search by name / mobile / registration" aria-label="Search saved prescriptions">
   <ol id="records"></ol>
  </section>
 
@@ -199,8 +200,9 @@ function fresh() {
   const date=today();
   fill({ date, reg: registrationFor(date), visit: 1, last: 0 });
 }
-function drawRecords() {
-  const rows = load('rx-records', []);
+function drawRecords(searchSaved = false) {
+  const query = searchSaved ? $('savedSearch').value.trim().toLowerCase() : '';
+  const rows = load('rx-records', []).filter(r => !query || [r.name, r.mobile, r.reg, r.dx, r.date].some(value => String(value || '').toLowerCase().includes(query)));
   $('records').replaceChildren(...rows.map(r =>
     item(`${r.name} · ${r.date} · ${r.dx}`, 'খুলুন', () => { fill(r); closePage(); scrollTo(0, 0); })));
 }
@@ -460,11 +462,13 @@ function openTemplateManager(){
 
 // menu
 const records = $('records').closest('section'), head = $('head').closest('section');
+$('savedSearch').hidden = true;
+$('savedSearch').oninput = () => drawRecords(true);
 records.hidden = head.hidden = true;
 const pages = {
   'Prescription': () => closePage(),
-  'All Prescriptions': () => { records.hidden = false; drawRecords(); show('All Prescriptions', records); },
-  'Saved Prescriptions': () => { records.hidden = false; drawRecords(); show('Saved Prescriptions', records); },
+  'All Prescriptions': () => { $('savedSearch').hidden = true; drawRecords(false); records.hidden = false; show('All Prescriptions', records); },
+  'Saved Prescriptions': () => { $('savedSearch').hidden = false; drawRecords(true); records.hidden = false; show('Saved Prescriptions', records); },
   'Drug Database': openDrugDatabase,
   'Templates': openTemplateManager,
   'Appointments': () => {
