@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v53")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v54")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -169,13 +169,18 @@ function prescriptionItemRow(onRemove){
  return wrap;
 }
 async function renderPrescriptions(){
- const section=setupSection("prescriptions","Prescription Writing & Editing","Standalone local prescription desk");
- const frame=node("iframe","");
- frame.src="./prescription-desk.html";
- frame.title="প্রেসক্রিপশন ডেস্ক";
- frame.loading="lazy";
- frame.style.cssText="display:block;width:100%;height:calc(100vh - 150px);min-height:900px;border:0;border-radius:8px;background:#eef3f1";
- section.append(frame);
+ const section=$("prescriptions");
+ if(!section)return;
+ let frame=$("prescriptionDeskFrame");
+ if(!frame){
+  frame=node("iframe","");
+  frame.id="prescriptionDeskFrame";
+  frame.title="প্রেসক্রিপশন ডেস্ক";
+  frame.src="./prescription-desk.html?v=1";
+  frame.loading="eager";
+  frame.style.cssText="display:block;width:100%;height:calc(100vh - 120px);min-height:850px;border:0;background:#eef3f1";
+  section.replaceChildren(frame);
+ }
 }
 async function renderMedicines(){
  const s=setupSection("medicines","Medicine Database","Bangladesh registered medicine index plus your personal entries.");
