@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v63")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v64")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -331,7 +331,7 @@ function renderBackupSettings(){
     result=true;
    }else if(action==="drugdb:save"){
     if(!String(payload.generic||"").trim())throw Error("Generic name is required.");
-    result=await save("medicines",{generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
+    result=await save("medicines",{...(payload.id!==undefined?{id:payload.id}:{}),generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),defaultDose:String(payload.defaultDose||"").trim(),defaultMeal:String(payload.defaultMeal||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
    }else if(action==="drugdb:delete"){await remove("medicines",payload.id);result=true}
    else if(action==="drugdb:personal")result=await getAll("medicines");
    else throw Error("Unsupported drug database action.");
