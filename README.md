@@ -56,5 +56,7 @@ Personal offline prescription and medical management app
 - Added A4, A5 and Letter prescription page sizes, custom pad-header / blank-paper printing, saved doctor/chamber profile defaults, patient demographic snapshot, and local diagnosis suggestions from the user's own prior clinical records and prescriptions.
 - Added a Payments module for patient-linked consultation fee records, amount, method, status, optional appointment/serial linkage, search, and collected/unpaid totals.
 - IndexedDB schema upgraded from 7 to 8 additively to create the payments store with patient/date/appointment indexes. Existing stores and patient records are retained. Older encrypted backups without a payments array remain restorable (payments restore as empty).
-- Service Worker and importer cache aligned at medical-suite-v23; modules.js remains in the precache.
+- Service Worker and importer cache aligned at medical-suite-v24; modules.js remains in the precache.
 - ZilSoft's public screenshots and feature pages informed the compact top-toolbar, patient-details/clinical-note/medicine-order split, appointments/serials and payment workflow. Private source code and undocumented internals are not available, so this is a Shifa-native implementation of the public workflow.
+
+- Final cache revision for the schema-v8 payments release: **medical-suite-v24**.
