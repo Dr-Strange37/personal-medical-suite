@@ -5,6 +5,7 @@ const APP_FILES = [
   "./manifest.json",
   "./sw.js",
   "./modules.js?v=53",
+  "./prescription-desk.html",
   "./assets/shifa-mark.svg"
 ];
 
