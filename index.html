@@ -472,6 +472,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>registration.update()).catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=55"></script>
+<script src="./modules.js?v=56"></script>
 </body>
 </html>
