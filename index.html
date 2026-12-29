@@ -161,7 +161,6 @@ document.getElementById("menuBtn").addEventListener("click",()=>document.getElem
 function toggleTheme(){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark")}
 document.getElementById("themeBtn").addEventListener("click",toggleTheme);document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
 let editingPatientId=null;let editingCreatedAt=null;let selectedPatientId=null;
-const request=indexedDB.open("PersonalMedicalSuite",6);
 const request=indexedDB.open("PersonalMedicalSuite",7);
 request.onupgradeneeded=event=>{
  const database=event.target.result,tx=event.target.transaction;
