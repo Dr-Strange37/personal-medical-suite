@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>প্রেসক্রিপশন ডেস্ক</title>
+<style>
+:root{--ink:#17302b;--leaf:#0f6b57;--mist:#eef3f1;--line:#c5d5cf;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font:16px/1.5 "Noto Sans Bengali",system-ui,sans-serif}
+header{background:var(--leaf);color:#fff;padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}
+h2{font-size:17px;margin:0 0 8px;color:var(--leaf)}
+main{max-width:1100px;margin:auto;padding:12px;display:grid;gap:12px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px}
+label{display:block;font-size:13px}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px;padding:8px;width:100%}
+textarea{min-height:70px;resize:vertical}
+button{width:auto;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e0a100}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
+.two{display:grid;gap:12px}
+@media(min-width:800px){.two{grid-template-columns:1fr 1.6fr}}
+.stack{display:grid;gap:8px;align-content:start}
+ol{padding-left:22px}
+li{margin-bottom:8px}
+li button{padding:2px 8px;margin-left:8px;font-size:13px}
+#letterhead{display:none}
+nav{display:flex;gap:4px;overflow-x:auto;padding:6px;background:#fff;border-bottom:1px solid var(--line)}
+nav button{white-space:nowrap}
+main{max-width:1400px}
+@media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
+#editor{min-height:260px;border:1px solid var(--line);border-radius:4px;padding:8px}
+dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row input[type=checkbox]{width:auto}
+#files img{max-width:120px;margin:4px}
+@media print{
+ nav,dialog{display:none!important}
+ #editor{border:0;min-height:0}
+ .skip{display:none!important}
+ body{background:#fff;font-size:13px}
+ header,.noprint,button{display:none!important}
+ main{padding:0;display:block}
+ section{border:0;padding:4px 0}
+ #letterhead{display:block;border-bottom:2px solid #000;margin-bottom:8px;white-space:pre-line}
+ body.nohead #letterhead{visibility:hidden}
+  .two{grid-template-columns:1fr 1.6fr}
+ input,textarea,select{border:0;padding:0;min-height:0}
+ textarea{field-sizing:content;resize:none}
+ .empty{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>প্রেসক্রিপশন ডেস্ক</h1>
+ <div>
+  <button id="new">নতুন রোগী</button>
+  <button id="view">প্রিভিউ</button>
+  <button id="save">শুধু সেভ</button>
+  <button id="print">সেভ ও প্রিন্ট</button>
+  <button id="plain">সেভ ও প্রিন্ট (হেডার ছাড়া)</button>
+ </div>
+</header>
+<nav id="menu"></nav>
+<main>
+ <div id="letterhead"></div>
+
+ <section class="grid" id="patient">
+  <label>নাম<input id="name"></label>
+  <label>বয়স<input id="age"></label>
+  <label>লিঙ্গ<select id="sex"><option></option><option>পুরুষ</option><option>মহিলা</option><option>অন্যান্য</option></select></label>
+  <label>মোবাইল<input id="mobile" inputmode="tel"></label>
+  <label>ঠিকানা<input id="address"></label>
+  <label>রেজি. নং<input id="reg"></label>
+  <label>তারিখ<input id="date" type="date"></label>
+ </section>
+
+ <div class="two">
+  <section class="stack" id="clinical">
+   <label>Diagnosis<input id="dx"></label>
+   <label>C/C<textarea id="cc"></textarea></label>
+   <label>O/E<textarea id="oe"></textarea></label>
+   <label>Investigations<textarea id="ix"></textarea></label>
+   <label>Drug history<textarea id="dh"></textarea></label>
+   <label>Past history<textarea id="past"></textarea></label>
+   <label>Present history<textarea id="present"></textarea></label>
+   <label>নোট<textarea id="notes"></textarea></label>
+   <div class="row noprint">প্রিন্ট: <span><input type="checkbox" id="pp" checked> Past</span><span><input type="checkbox" id="pr" checked> Present</span><span><input type="checkbox" id="pn"> Notes</span><span><input type="checkbox" id="pe"> EDD</span></div>
+   <div id="eddp"></div>
+  </section>
+
+  <section class="stack">
+   <h2>℞</h2>
+   <div class="grid noprint">
+    <label>ওষুধের নাম<input id="drug"></label>
+    <label>ডোজ<input id="dose" placeholder="১+০+১"></label>
+    <label>কতদিন<input id="dur" inputmode="numeric"></label>
+    <label>একক<select id="unit"><option>দিন</option><option>মাস</option><option>চলবে</option></select></label>
+    <label>খাবার<select id="meal"><option value="">—</option><option>খাবার আগে</option><option>খাবার পরে</option></select></label>
+    <button id="add">ওষুধ যোগ করুন</button>
+   </div>
+   <ol id="list"></ol>
+   <div class="row noprint" id="tools"></div>
+   <div id="editor" contenteditable="true" aria-label="প্রেসক্রিপশন লেখা"></div>
+   <label>পরামর্শ<textarea id="advice"></textarea></label>
+   <div class="grid">
+    <label>পরবর্তী সাক্ষাৎ<input id="follow" placeholder="৭ দিন পর"></label>
+    <label class="noprint">ফি (টাকা)<input id="fee" inputmode="numeric"></label>
+    <label class="noprint">ভিজিট নং<input id="visit" inputmode="numeric"></label>
+    <label class="noprint">শেষ ভিজিট (দিন আগে)<input id="last" readonly></label>
+   </div>
+   <label class="noprint">ফাইল আপলোড (শুধু দেখার জন্য, সেভ হয় না)<input type="file" id="up" multiple accept="image/*"></label>
+   <div id="files" class="noprint"></div>
+  </section>
+
+  <section class="stack noprint">
+   <h2>টেমপ্লেট</h2>
+   <div id="tpl" class="stack"></div>
+   <h2>ওষুধ ফিল্টার</h2>
+   <input id="fc" placeholder="Company"><input id="fg" placeholder="Generic"><input id="fb" placeholder="Brand">
+   <div id="found" class="row"></div>
+  </section>
+ </div>
+
+ <section class="noprint stack">
+  <h2>BMI ও EDD</h2>
+  <div class="grid">
+   <label>ওজন (kg)<input id="wt" type="number"></label>
+   <label>উচ্চতা (ফুট)<input id="ft" type="number"></label>
+   <label>ইঞ্চি<input id="in" type="number"></label>
+   <label>LMP<input id="lmp" type="date"></label>
+  </div>
+  <div id="calc" aria-live="polite"></div>
+  <div class="grid">
+   <label>পুরুষ/মহিলা ও বয়স থেকে BMR<button id="bmr">BMR হিসাব</button></label>
+   <label>Insulin unit/kg/দিন<input id="iu" type="number" step="0.1"></label>
+   <label>Z: মাপ<input id="zx" type="number"></label>
+   <label>WHO median<input id="zm" type="number"></label>
+   <label>1 SD<input id="zs" type="number"></label>
+  </div>
+  <div id="calc2" aria-live="polite"></div>
+ </section>
+
+ <section class="noprint stack">
+  <h2>সেভ করা প্রেসক্রিপশন</h2>
+  <input id="search" placeholder="নাম বা মোবাইল দিয়ে খুঁজুন">
+  <ol id="records"></ol>
+ </section>
+
+ <section class="noprint">
+  <label>প্রিন্টের হেডার (ডাক্তারের নাম, ডিগ্রি, চেম্বার)<textarea id="head"></textarea></label>
+ </section>
+</main>
+<dialog id="dlg"><h2 id="dt"></h2><div id="db" class="stack"></div><p><button onclick="dlg.close()">বন্ধ করুন</button></p></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const FIELDS = ['name','age','sex','mobile','address','reg','date','dx','cc','oe','ix','dh','past','present','notes','advice','follow','fee','wt','ft','in','lmp','visit','last'];
+let meds = [], currentId = null;
+
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const store = (k, v) => {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch { alert('সেভ হয়নি। ব্রাউজারের স্টোরেজ বন্ধ বা ভর্তি।'); return false; }
+};
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+
+function item(text, label, fn) {
+  const li = document.createElement('li'), b = document.createElement('button');
+  li.textContent = text;
+  b.textContent = label;
+  b.onclick = fn;
+  li.append(b);
+  return li;
+}
+function drawMeds() {
+  $('list').replaceChildren(...meds.map((m, i) =>
+    item(m, 'মুছুন', () => { meds.splice(i, 1); drawMeds(); })));
+}
+function calc() {
+  const w = +$('wt').value, m = (+$('ft').value*12 + +$('in').value) * 0.0254;
+  let out = [];
+  if (w > 0 && m > 0) out.push(\`BMI: \${(w/m/m).toFixed(1)} (BMI 18.5–24.9 অনুযায়ী ওজন \${(18.5*m*m).toFixed(0)}–\${(24.9*m*m).toFixed(0)} kg, প্রাপ্তবয়স্কদের জন্য)\`);
+  if ($('lmp').value) {
+    const d = new Date($('lmp').value);
+    d.setDate(d.getDate() + 280);
+    out.push('EDD: ' + d.toLocaleDateString('en-GB'));
+  }
+  $('calc').textContent = out.join(' | ');
+}
+function fill(r) {
+  FIELDS.forEach(f => $(f).value = r[f] ?? '');
+  meds = [...(r.meds || [])];
+  $('editor').innerHTML = r.html || '';
+  $('files').replaceChildren(); $('up').value = '';
+  currentId = r.id || null;
+  drawMeds(); calc();
+}
+function fresh() {
+  fill({ date: today(), reg: String(Date.now()).slice(-6), visit: 1, last: 0 });
+}
+function drawRecords() {
+  const q = $('search').value.toLowerCase();
+  const rows = load('rx-records', []).filter(r => (r.name + ' ' + r.mobile).toLowerCase().includes(q));
+  $('records').replaceChildren(...rows.map(r =>
+    item(\`\${r.name} · \${r.date} · \${r.dx}\`, 'খুলুন', () => { fill(r); dlg.close(); scrollTo(0, 0); })));
+}
+$('add').onclick = () => {
+  const name = $('drug').value.trim();
+  if (!name) return $('drug').focus();
+  const u = $('unit').value;
+  const dur = u === 'চলবে' ? u : $('dur').value && \`\${$('dur').value} \${u}\`;
+  meds.push([name, $('dose').value, $('meal').value, dur].filter(Boolean).join(' — '));
+  ['drug','dose','dur'].forEach(f => $(f).value = '');
+  drawMeds(); $('drug').focus();
+};
+$('save').onclick = () => {
+  if (!$('name').value.trim()) return alert('আগে রোগীর নাম লিখুন।');
+  const r = { id: currentId || Date.now(), meds, html: $('editor').innerHTML };
+  FIELDS.forEach(f => r[f] = $(f).value);
+  const all = load('rx-records', []).filter(x => x.id !== r.id);
+  if (store('rx-records', [r, ...all])) { currentId = r.id; drawRecords(); return true; }
+  return false;
+};
+const saveRx = $('save').onclick;
+$('save').onclick = () => { if (saveRx()) alert('সেভ হয়েছে'); };
+function printRx(noHead) {
+  document.body.classList.toggle('nohead', noHead);
+  document.querySelectorAll('main label').forEach(l => {
+    const f = l.querySelector('input,textarea,select');
+    l.classList.toggle('empty', !f.value);
+  });
+  $('pp').closest('.stack');
+  [['past','pp'],['present','pr'],['notes','pn']].forEach(([f,c]) => $(f).parentElement.classList.toggle('skip', !$(c).checked));
+  $('eddp').textContent = $('pe').checked ? ($('calc').textContent.match(/EDD: \S+/)?.[0] || '') : '';
+  print();
+}
+$('print').onclick = () => { if (saveRx()) printRx(false); };
+$('plain').onclick = () => { if (saveRx()) printRx(true); };
+$('new').onclick = () => { if (confirm('সেভ না করা লেখা মুছে যাবে। নতুন রোগী?')) fresh(); };
+$('search').oninput = drawRecords;
+['wt','ft','in','lmp'].forEach(f => $(f).oninput = calc);
+$('head').value = load('rx-head', '');
+$('letterhead').textContent = $('head').value;
+$('head').oninput = () => { $('letterhead').textContent = $('head').value; store('rx-head', $('head').value); };
+const el = (tag, props) => Object.assign(document.createElement(tag), props);
+const show = (title, ...nodes) => { [$('records'), $('head')].forEach(n => { const box = n?.closest('section'); if (box && $('db').contains(box)) { box.hidden = true; document.querySelector('main').append(box); } }); $('dt').textContent = title; $('db').replaceChildren(...nodes); $('dlg').showModal(); };
+
+// editor
+[['B','bold'],['I','italic'],['U','underline'],['• তালিকা','insertUnorderedList'],['1. তালিকা','insertOrderedList'],['বামে','justifyLeft'],['মাঝে','justifyCenter'],['ডানে','justifyRight']]
+  .forEach(([t,c]) => $('tools').append(el('button', { textContent:t, onmousedown:e => { e.preventDefault(); document.execCommand(c); } })));
+$('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
+$('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
+
+// templates
+[['drug','Drug'],['generic','Generic → Brand'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','I/X']].forEach(([k,title]) => {
+  const pick = el('select', {}), key = 'rx-t-' + k;
+  const draw = () => pick.replaceChildren(new Option(title + ' টেমপ্লেট', ''), ...Object.keys(load(key, {})).map(n => new Option(n)));
+  const add = el('button', { textContent:'+', title:title + ' সেভ', onclick:() => {
+    const n = prompt('টেমপ্লেটের নাম'); if (!n) return;
+    const t = load(key, {});
+    t[n] = k === 'treat' ? { meds, advice:$('advice').value } : k === 'drug' || k === 'generic' ? meds.at(-1) : $(k).value;
+    if (t[n] && store(key, t)) draw();
+  }});
+  pick.onchange = () => {
+    const v = load(key, {})[pick.value]; if (!v) return;
+    if (k === 'treat') { meds.push(...v.meds); $('advice').value += v.advice; drawMeds(); }
+    else if (k === 'drug' || k === 'generic') { meds.push(v); drawMeds(); }
+    else $(k).value += ($(k).value ? '\n' : '') + v;
+    pick.value = '';
+  };
+  const row = el('div', { className:'row' }); pick.style.flex = 1; pick.style.width = 'auto';
+  row.append(pick, add); $('tpl').append(row); draw();
+});
+
+// drug database
+const filter = () => {
+  const q = ['fc','fg','fb'].map(f => $(f).value.toLowerCase());
+  const hits = load('rx-drugs', []).filter(d => q.every((x,i) => (d[i] || '').toLowerCase().includes(x)));
+  $('found').replaceChildren(...hits.slice(0,30).map(d => el('button', { textContent:\`\${d[2]} (\${d[1]})\`, onclick:() => { $('drug').value = d[2]; $('dose').focus(); } })));
+};
+['fc','fg','fb'].forEach(f => $(f).oninput = filter);
+
+// calculators
+$('bmr').onclick = () => {
+  const w = +$('wt').value, h = (+$('ft').value*12 + +$('in').value)*2.54, a = parseFloat($('age').value), sex = $('sex').value;
+  $('calc2').textContent = w && h && a >= 18 && (sex === 'পুরুষ' || sex === 'মহিলা')
+    ? 'BMR (Mifflin-St Jeor): ' + Math.round(10*w + 6.25*h - 5*a + (sex === 'পুরুষ' ? 5 : -161)) + ' kcal/দিন'
+    : 'ওজন, উচ্চতা, বয়স (১৮+) ও লিঙ্গ দিন';
+};
+['iu','zx','zm','zs'].forEach(f => $(f).oninput = () => {
+  const out = [];
+  if (+$('iu').value && +$('wt').value) out.push('মোট insulin: ' + ($('iu').value * $('wt').value).toFixed(1) + ' unit/দিন');
+  if ($('zx').value && $('zm').value && +$('zs').value) out.push('Z-score (আনুমানিক): ' + (($('zx').value - $('zm').value) / $('zs').value).toFixed(2));
+  $('calc2').textContent = out.join(' | ');
+});
+
+// menu
+const records = $('records').closest('section'), head = $('head').closest('section');
+records.hidden = head.hidden = true;
+const pages = {
+  'প্রেসক্রিপশন': () => scrollTo(0,0),
+  'সব প্রেসক্রিপশন': () => { records.hidden = false; drawRecords(); show('সব প্রেসক্রিপশন', records); },
+  'ড্রাগ ডাটাবেস': () => {
+    const t = el('textarea', { value:load('rx-drugs', []).map(d => d.join(', ')).join('\n'), placeholder:'প্রতি লাইনে: Company, Generic, Brand' });
+    show('ড্রাগ ডাটাবেস', t, el('button', { textContent:'সেভ', onclick:() => { if (store('rx-drugs', t.value.split('\n').filter(Boolean).map(l => l.split(',').map(x => x.trim())))) { filter(); dlg.close(); } } }));
+  },
+  'অ্যাপয়েন্টমেন্ট': () => {
+    const t = el('textarea', { value:load('rx-appt', ''), placeholder:'তারিখ, সময়, নাম, মোবাইল' });
+    t.oninput = () => store('rx-appt', t.value); show('অ্যাপয়েন্টমেন্ট', t);
+  },
+  'পেমেন্ট': () => {
+    const all = load('rx-records', []), sum = r => r.reduce((n,x) => n + (+x.fee || 0), 0);
+    show('পেমেন্ট', el('p', { textContent:\`আজ: \${sum(all.filter(r => r.date === today()))} টাকা | মোট: \${sum(all)} টাকা\` }));
+  },
+  'হেডার এডিট': () => { head.hidden = false; show('হেডার এডিট', head); },
+  'পেজ সেটআপ': () => {
+    const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
+    const m = el('input', { type:'number', value:10 });
+    show('পেজ সেটআপ (মার্জিন mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:\`@page{size:\${size.value};margin:\${+m.value}mm}\` })); dlg.close(); } }));
+  },
+  'SMS': () => location.href = \`sms:\${$('mobile').value}?&body=\${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}\`,
+};
+Object.entries(pages).forEach(([t,f]) => $('menu').append(el('button', { textContent:t, onclick:f })));
+$('view').onclick = () => {
+  const copy = document.querySelector('main').cloneNode(true);
+  const src = document.querySelectorAll('main input,main textarea,main select');
+  copy.querySelectorAll('input,textarea,select').forEach((f,i) => f.value = src[i].value);
+  copy.querySelectorAll('.noprint,button').forEach(n => n.remove());
+  copy.querySelectorAll('input,textarea,select').forEach(f => { if (!f.value) f.closest('label')?.remove(); });
+  copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  copy.querySelectorAll('[contenteditable]').forEach(n => n.contentEditable = false);
+  show('প্রিভিউ', ...copy.children);
+};
+fresh();
+</script>
+</body>
+</html>
