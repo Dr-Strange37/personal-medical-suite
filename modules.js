@@ -75,7 +75,7 @@ async function patientsOptions(selectId,selected){const s=$(selectId);s.replaceC
 function cardRow(title,meta,actions=[]){const row=node("div","patient-row");const left=node("div");left.append(node("div","patient-name",title),node("div","patient-meta",meta));const right=node("div","patient-actions");actions.forEach(a=>right.append(a));row.append(left,right);return row}
 function setupSection(id,title,subtitle){const s=$(id);s.replaceChildren();const toolbar=node("div","toolbar");toolbar.append(node("span","subtle",subtitle||"Stored locally"));s.append(toolbar);return s}
 function addGrid(form,items){const g=node("div","form-grid");items.forEach(x=>g.append(x));form.append(g)}
-function formBox(parent,title,subtitle,fields,onSave){const c=panel(title,subtitle);const f=node("form");const g=node("div","clinical-grid rx-clinical-fields");fields.forEach(x=>g.append(x));f.append(g);const actions=node("div","form-actions");const submit=node("button","primary","Save");submit.type="submit";actions.append(submit);const cancel=btn("Clear","secondary",()=>f.reset());actions.append(cancel);f.append(actions);f.addEventListener("submit",async e=>{e.preventDefault();try{await onSave(f);f.reset();await renderAll();}catch(err){msg(c,"Could not save: "+(err.message||"database error"))}});c.append(f);parent.append(c);return f}
+function formBox(parent,title,subtitle,fields,onSave){const c=panel(title,subtitle);const f=node("form");const g=node("div","clinical-grid");fields.forEach(x=>g.append(x));f.append(g);const actions=node("div","form-actions");const submit=node("button","primary","Save");submit.type="submit";actions.append(submit);const cancel=btn("Clear","secondary",()=>f.reset());actions.append(cancel);f.append(actions);f.addEventListener("submit",async e=>{e.preventDefault();try{await onSave(f);f.reset();await renderAll();}catch(err){msg(c,"Could not save: "+(err.message||"database error"))}});c.append(f);parent.append(c);return f}
 async function renderAppointments(){
  const s=setupSection("appointments","Appointments & Serial Queue","Daily chamber appointments, serial numbers and patient arrival workflow");
  const patients=await getAll("patients");
@@ -174,7 +174,7 @@ async function renderPrescriptions(){
  c.append(lookup);
  const patientSummary=node("div","notice rx-patient-summary","Choose a patient to view their previous clinical information.");c.append(patientSummary);
  const history=node("div","rx-patient-history");history.style.marginTop="8px";c.append(history);
- const g=node("div","clinical-grid");
+ const g=node("div","clinical-grid rx-clinical-fields");
  const addField=(label,id,type="text",placeholder="")=>{const w=field(label,id,type,placeholder);g.append(w);return w.querySelector("input,textarea")};
  const date=addField("Prescription date","rxDate","date");date.value=today();
  const templateWrap=selectField("Clinical template","rxTemplate",[["general","General practice"],["paediatric","Paediatrics"],["medicine","Adult medicine"],["followup","Follow-up visit"]]);g.append(templateWrap); 
