@@ -356,6 +356,7 @@ async function openDrugDatabase(){
   }catch(error){results.append(el('p',{className:'subtle',textContent:'Search error: '+error.message}))}
  };
  try{
+  await rpc('drugdb:legacy',{items:load('rx-drugs',[])});
   info=await rpc('drugdb:init');info.personal=info.personal||[];
   status.textContent=info.count?info.count.toLocaleString()+' records imported · Snapshot '+(info.meta?.snapshotDate||'December 2025'):'No national catalogue imported yet. Download size is approximately 15 MB.';
   drawPersonal();
@@ -377,16 +378,17 @@ function openTemplateManager(){
  const draw=()=>{
   list.replaceChildren();const data=load('rx-t-'+type.value,{});
   Object.entries(data).forEach(([templateName,value])=>{
-   const textValue=type.value==='treat'&&value&&typeof value==='object'?[...(value.meds||[]),value.advice||''].filter(Boolean).join('\n'):String(value??'');
-   const row=el('section',{className:'stack'});row.append(el('strong',{textContent:templateName}),el('p',{textContent:textValue||'Saved treatment template'}));
+   const editText=type.value==='treat'&&value&&typeof value==='object'?String(value.advice||''):String(value??'');
+   const displayText=type.value==='treat'&&value&&typeof value==='object'?[...(value.meds||[]),value.advice||''].filter(Boolean).join('\n'):editText;
+   const row=el('section',{className:'stack'});row.append(el('strong',{textContent:templateName}),el('p',{textContent:displayText||'Saved treatment template'}));
    const actions=el('div',{className:'row'});
-   actions.append(el('button',{textContent:'Use',onclick:()=>{applyTemplate(type.value,value);status.textContent='Template applied.'}}),el('button',{textContent:'Edit',onclick:()=>{editing=templateName;name.value=templateName;content.value=textValue;save.textContent='Update template'}}),el('button',{textContent:'Delete',onclick:()=>{if(!confirm('Delete this template?'))return;const next=load('rx-t-'+type.value,{});delete next[templateName];store('rx-t-'+type.value,next);draw()}}));
+   actions.append(el('button',{textContent:'Use',onclick:()=>{applyTemplate(type.value,value);status.textContent='Template applied.'}}),el('button',{textContent:'Edit',onclick:()=>{editing=templateName;name.value=templateName;content.value=editText;save.textContent='Update template'}}),el('button',{textContent:'Delete',onclick:()=>{if(!confirm('Delete this template?'))return;const next=load('rx-t-'+type.value,{});delete next[templateName];store('rx-t-'+type.value,next);draw()}}));
    row.append(actions);list.append(row);
   });
   if(!list.children.length)list.append(el('p',{className:'subtle',textContent:'No templates saved in this category yet.'}));
  };
  type.onchange=()=>{editing=null;name.value='';content.value='';save.textContent='Save template';draw()};
- save.onclick=()=>{const n=name.value.trim(),v=content.value.trim();if(!n||!v){status.textContent='Enter a template name and content.';return}const data=load('rx-t-'+type.value,{});if(editing&&editing!==n)delete data[editing];data[n]=type.value==='treat'?{meds:[],advice:v}:v;if(store('rx-t-'+type.value,data)){editing=null;name.value='';content.value='';save.textContent='Save template';status.textContent='Template saved.';draw()}};
+ save.onclick=()=>{const n=name.value.trim(),v=content.value.trim();if(!n||!v){status.textContent='Enter a template name and content.';return}const data=load('rx-t-'+type.value,{});const previous=editing?data[editing]:null;if(editing&&editing!==n)delete data[editing];data[n]=type.value==='treat'?{meds:previous?.meds||[],advice:v}:v;if(store('rx-t-'+type.value,data)){editing=null;name.value='';content.value='';save.textContent='Save template';status.textContent='Template saved.';draw()}};
  const form=el('div',{className:'stack'});form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,save,status);
  show('Templates',form,list);draw();
 }
