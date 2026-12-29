@@ -32,9 +32,10 @@ function normalizeCatalogueRecord(row,system){
  const priceBDT=Number.isFinite(parsedPrice)&&parsedPrice>0?parsedPrice:null;
  const systemNames={allopathic:"Allopathic",ayurvedic:"Ayurvedic",herbal:"Herbal",homeopathic_and_biochemic:"Homeopathic / Biochemic",unani:"Unani"};
  const recordKey=system+"|"+(dar||[brand,generic,strength,form,manufacturer].join("|"));
- const fields=[brand,generic,strength,form,manufacturer,dar].filter(Boolean);
+ const useFor=String(row["Use for"]||"").trim();
+ const fields=[brand,generic,strength,form,manufacturer,dar,useFor].filter(Boolean);
  const searchTerms=Array.from(new Set(fields.flatMap(x=>{const v=x.toLowerCase().trim();return [v,...v.split(/\s+/)]})));
- return {recordKey,system,systemName:systemNames[system]||system,brand,generic,strength,form,manufacturer,dar,priceBDT,priceRaw:rawPrice,useFor:String(row["Use for"]||"").trim(),searchTerms,searchText:fields.join(" ").toLowerCase(),source:"BDMedData / DGDA",snapshotDate:"2025-12"};
+ return {recordKey,system,systemName:systemNames[system]||system,brand,generic,strength,form,manufacturer,dar,priceBDT,priceRaw:rawPrice,useFor,searchTerms,searchText:fields.join(" ").toLowerCase(),source:"BDMedData / DGDA",snapshotDate:"2025-12"};
 }
 async function importMedicineCatalogue(status,button){
  button.disabled=true;button.textContent="Starting import…";status.setAttribute("role","status");status.textContent="Connecting to the Bangladesh medicine dataset…";
@@ -88,7 +89,7 @@ async function renderAppointments(){
  const patientField=node("div","field");patientField.append(node("label","","Patient *"),patientSelect);grid.append(patientField);
  const dateField=field("Appointment date *","aDate","date");grid.append(dateField);
  const timeField=field("Preferred time","aTime","time");grid.append(timeField);
- const chamberField=field("Chamber / location","aChamber");grid.append(chamberField);$("aChamber")?.remove();
+ const chamberField=field("Chamber / location","aChamber");grid.append(chamberField);
  const typeField=selectField("Visit type","aVisitType",[["new","New consultation"],["followup","Follow-up"],["report","Report review"],["procedure","Procedure / other"]]);grid.append(typeField);
  const reasonField=field("Department / reason","aReason","text","e.g. Paediatrics, fever, review");grid.append(reasonField);
  const statusField=selectField("Initial status","aStatus",[["scheduled","Scheduled"],["arrived","Arrived"]]);grid.append(statusField);
@@ -158,6 +159,7 @@ function prescriptionItemRow(onRemove){
 }
 async function renderPrescriptions(){
  const s=setupSection("prescriptions","Prescription & Clinical Note","Patient-first, template-based prescription workspace");
+ const practice=await getMeta("practiceProfile");
  const c=panel("New prescription","Select a patient, review their history, then document your clinical decision");
  const lookup=node("div","field");lookup.append(node("label","","Find patient by name, mobile or patient ID"));
  const search=node("input","search");search.placeholder="Type patient name, phone or ID";lookup.append(search);
@@ -165,7 +167,7 @@ async function renderPrescriptions(){
  const patients=await getAll("patients");patients.sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
  const fillPatients=(q="")=>{
   const current=patientSelect.value;patientSelect.replaceChildren();const first=node("option","","Select patient");first.value="";patientSelect.append(first);
-  patients.filter(p=>[p.name,p.phone,p.id].join(" ").toLowerCase().includes(q.toLowerCase())).forEach(p=>{const o=node("option","",(p.name||"Unnamed")+" · #"+p.id+(p.phone?" · "+p.phone:""));o.value=p.id;patientSelect.append(o)});
+  patients.filter(p=>[p.name,p.phone,p.address,p.regNo,p.id].join(" ").toLowerCase().includes(q.toLowerCase())).forEach(p=>{const o=node("option","",(p.name||"Unnamed")+" · #"+p.id+(p.phone?" · "+p.phone:""));o.value=p.id;patientSelect.append(o)});
   if([...patientSelect.options].some(o=>o.value===current))patientSelect.value=current;
  };
  fillPatients();search.addEventListener("input",()=>fillPatients(search.value));
@@ -176,7 +178,7 @@ async function renderPrescriptions(){
  const addField=(label,id,type="text",placeholder="")=>{const w=field(label,id,type,placeholder);g.append(w);return w.querySelector("input,textarea")};
  const date=addField("Prescription date","rxDate","date");date.value=today();
  const templateWrap=selectField("Clinical template","rxTemplate",[["general","General practice"],["paediatric","Paediatrics"],["medicine","Adult medicine"],["followup","Follow-up visit"]]);g.append(templateWrap); 
- const doctor=addField("Doctor / facility","rxDoctor","text","Doctor name · BMDC registration · facility");
+ const doctor=addField("Doctor / facility","rxDoctor","text","Doctor name · BMDC registration · facility");doctor.value=practice?.doctor||"";
  const languageWrap=selectField("Print language","rxLanguage",[["en","English labels"],["bn","বাংলা labels"]]);g.append(languageWrap);
  const complaint=addField("Chief complaints / C/C","rxComplaint","textarea","Symptoms and duration");
  const examination=addField("Examination / O/E","rxExamination","textarea","Relevant examination findings and vitals");
@@ -184,7 +186,8 @@ async function renderPrescriptions(){
  const investigations=addField("Investigations","rxInvestigations","textarea","Tests advised / results reviewed");
  const advice=addField("Advice / non-drug management","rxAdvice","textarea","Diet, fluids, rest, precautions, counselling");
  const followup=addField("Follow-up / safety net","rxFollowup","textarea","Review date and return precautions");
- const printHeader=addField("Chamber / pad header","rxHeader","text","Clinic / chamber name and address (optional)");
+ const printHeader=addField("Chamber / pad header","rxHeader","text","Clinic / chamber name and address (optional)");printHeader.value=practice?.padHeader||practice?.chamber||"";
+ const printMode=selectField("Print layout","rxPrintMode",[["header","Use custom pad header"],["blank","Print on blank paper (no header)"]]);g.append(printMode);
  c.append(g);
  const medicineHeading=node("div","card-head");medicineHeading.style.marginTop="16px";medicineHeading.append(node("h3","","Medication orders"),node("span","subtle","Medicine suggestions use the imported local catalogue"));
  const itemsBox=node("div","");const itemForms=[];
@@ -197,7 +200,7 @@ async function renderPrescriptions(){
  patientSelect.addEventListener("change",async()=>{
   history.replaceChildren();const p=patients.find(x=>String(x.id)===patientSelect.value);
   if(!p){patientSummary.textContent="Choose a patient to view their previous clinical information.";return}
-  patientSummary.textContent=[p.name,"Patient ID: "+p.id,p.age?p.age+" years":"",p.gender||"",p.phone||"",p.allergies?"Allergies: "+p.allergies:""].filter(Boolean).join(" · ");
+  patientSummary.textContent=[p.name,"Patient ID: "+p.id,p.regNo||"",p.age?p.age+" years":"",p.gender||"",p.phone||"",p.address||"",p.allergies?"Allergies: "+p.allergies:""].filter(Boolean).join(" · ");
   try{
    const tx=db.transaction("clinicalRecords","readonly");const req=tx.objectStore("clinicalRecords").index("patientId").getAll(Number(p.id));
    req.onsuccess=()=>{
@@ -212,19 +215,20 @@ async function renderPrescriptions(){
   e.preventDefault();const patientId=Number(patientSelect.value);if(!patientId){msg(c,"Select a patient first.");return}
   const items=itemForms.map(w=>w._read()).filter(x=>Object.values(x).some(Boolean));
   if(!items.length&&!advice.value.trim()){msg(c,"Add a medicine order or enter a non-drug advice / management plan.");return}
-  const record={patientId,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,items,createdAt:new Date().toISOString()};
+  const selectedPatient=patients.find(p=>Number(p.id)===patientId);const record={patientId,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,printHeaderEnabled:printMode.querySelector("select").value==="header",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,items,createdAt:new Date().toISOString()};
   try{await save("prescriptions",record);await renderAll()}catch(error){msg(c,"Could not save prescription: "+error.message)}
  });
  const list=panel("Prescription history","Saved prescriptions · newest first");const saved=(await getAll("prescriptions")).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));const names=new Map(patients.map(p=>[String(p.id),p.name]));
- makeList(list,saved,"No prescriptions saved yet.",x=>cardRow((names.get(String(x.patientId))||"Unknown patient")+" · "+x.date,(x.diagnosis||x.template||"Clinical prescription")+" · "+(x.items||[]).length+" medicine order(s)",[btn("Print","small-btn",()=>printPrescription(x,names.get(String(x.patientId))||"Patient")),btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this prescription?")){await remove("prescriptions",x.id);await renderAll()}})]));s.append(list);
+ makeList(list,saved,"No prescriptions saved yet.",x=>cardRow((names.get(String(x.patientId))||x.patientSnapshot?.name||"Unknown patient")+" · "+x.date,(x.diagnosis||x.template||"Clinical prescription")+" · "+(x.items||[]).length+" medicine order(s)",[btn("Print","small-btn",()=>printPrescription(x,patients.find(p=>String(p.id)===String(x.patientId))||x.patientSnapshot||{name:names.get(String(x.patientId))||"Patient"})),btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this prescription?")){await remove("prescriptions",x.id);await renderAll()}})]));s.append(list);
 }
 function printPrescription(rx,patient){
+ const patientData=typeof patient==="string"?{name:patient}:patient||rx.patientSnapshot||{};
  const w=window.open("","_blank");if(!w){alert("Allow pop-ups for printing. On iPad, use Share → Print if the print sheet does not open automatically.");return}
  const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const bn=rx.language==="bn";const labels=bn?{title:"চিকিৎসাপত্র",patient:"রোগীর নাম",date:"তারিখ",age:"বয়স",diagnosis:"রোগ নির্ণয়",cc:"প্রধান অভিযোগ",oe:"পরীক্ষা",tests:"পরীক্ষা-নিরীক্ষা",medicine:"ওষুধ",dose:"মাত্রা",route:"পথ",frequency:"সেবনবিধি",duration:"সময়কাল",instruction:"নির্দেশনা",advice:"পরামর্শ",followup:"পরবর্তী সাক্ষাৎ",signature:"চিকিৎসকের স্বাক্ষর"}:{title:"MEDICAL PRESCRIPTION",patient:"Patient",date:"Date",age:"Age",diagnosis:"Diagnosis",cc:"Chief complaints",oe:"Examination",tests:"Investigations",medicine:"Medicine",dose:"Dose",route:"Route",frequency:"Frequency",duration:"Duration",instruction:"Instructions",advice:"Advice",followup:"Follow-up",signature:"Doctor's signature"};
  const items=rx.items||[];const rows=items.map((m,i)=>{const medicine=m.medicine||m.generic_brand||"";return "<tr><td>"+(i+1)+"</td><td><b>"+safe(medicine)+"</b><br>"+safe(m.strength||"")+"</td><td>"+safe(m.dose||"")+"</td><td>"+safe(m.route||"")+"</td><td>"+safe(m.frequency||"")+"</td><td>"+safe(m.duration||"")+"</td><td>"+safe(m.instructions||"")+"</td></tr>"}).join("");
  const section=(label,value)=>value?"<section><b>"+label+":</b><div>"+safe(value).replace(/\n/g,"<br>")+"</div></section>":"";
- w.document.write("<!doctype html><html lang='"+(bn?"bn":"en")+"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>"+labels.title+"</title><style>@page{size:A4;margin:14mm}body{font:14px Arial,'Noto Sans Bengali',sans-serif;color:#111;margin:0}.header{text-align:center;border-bottom:2px solid #222;padding:8px 0 12px;margin-bottom:12px}.header h1{font-size:20px;margin:0 0 5px}.patient{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #aaa;padding:8px 0}.section{margin:10px 0}section{margin:9px 0;white-space:normal}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #888;padding:7px;text-align:left;vertical-align:top}th{background:#eee}.sign{margin-top:55px;text-align:right}.muted{color:#555;font-size:12px}@media print{button{display:none}}</style></head><body><header class='header'>"+(rx.header?"<h1>"+safe(rx.header)+"</h1>":"")+"<h2>"+labels.title+"</h2></header><div class='patient'><div><b>"+labels.patient+":</b> "+safe(patient)+"</div><div><b>"+labels.date+":</b> "+safe(rx.date)+"</div></div>"+section(labels.cc,rx.complaints)+section(labels.oe,rx.examination)+section(labels.diagnosis,rx.diagnosis)+"<table><thead><tr><th>#</th><th>"+labels.medicine+"</th><th>"+labels.dose+"</th><th>"+labels.route+"</th><th>"+labels.frequency+"</th><th>"+labels.duration+"</th><th>"+labels.instruction+"</th></tr></thead><tbody>"+rows+"</tbody></table>"+section(labels.tests,rx.investigations)+section(labels.advice,rx.advice)+section(labels.followup,rx.followup)+"<div class='sign'>"+safe(rx.doctor||"")+"<br>"+labels.signature+"</div><script>window.onload=()=>window.print()<\\/script></body></html>");
+ w.document.write("<!doctype html><html lang='"+(bn?"bn":"en")+"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>"+labels.title+"</title><style>@page{size:A4;margin:14mm}body{font:14px Arial,'Noto Sans Bengali',sans-serif;color:#111;margin:0}.header{text-align:center;border-bottom:2px solid #222;padding:8px 0 12px;margin-bottom:12px}.header h1{font-size:20px;margin:0 0 5px}.patient{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #aaa;padding:8px 0}.section{margin:10px 0}section{margin:9px 0;white-space:normal}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #888;padding:7px;text-align:left;vertical-align:top}th{background:#eee}.sign{margin-top:55px;text-align:right}.muted{color:#555;font-size:12px}@media print{button{display:none}}</style></head><body><header class='header'>"+((rx.printHeaderEnabled===false)?"":(rx.header?"<h1>"+safe(rx.header)+"</h1>":"")+"<h2>"+labels.title+"</h2>")+"</header><div class='patient'><div><b>"+labels.patient+":</b> "+safe(patientData.name||"Patient")+"<br>"+safe(patientData.age?labels.age+": "+patientData.age:"")+" "+safe(patientData.gender||"")+"<br>"+safe(patientData.phone||"")+"<br>"+safe(patientData.regNo||"")+"</div><div><b>"+labels.date+":</b> "+safe(rx.date)+"<br>"+safe(patientData.address||"")+"</div></div>"+section(labels.cc,rx.complaints)+section(labels.oe,rx.examination)+section(labels.diagnosis,rx.diagnosis)+"<table><thead><tr><th>#</th><th>"+labels.medicine+"</th><th>"+labels.dose+"</th><th>"+labels.route+"</th><th>"+labels.frequency+"</th><th>"+labels.duration+"</th><th>"+labels.instruction+"</th></tr></thead><tbody>"+rows+"</tbody></table>"+section(labels.tests,rx.investigations)+section(labels.advice,rx.advice)+section(labels.followup,rx.followup)+"<div class='sign'>"+safe(rx.doctor||"")+"<br>"+labels.signature+"</div><script>window.onload=()=>window.print()<\\/script></body></html>");
  w.document.close();
 }
 
