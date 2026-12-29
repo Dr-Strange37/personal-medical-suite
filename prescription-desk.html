@@ -466,8 +466,8 @@ const records = $('records').closest('section'), head = $('head').closest('secti
 records.hidden = head.hidden = true;
 const pages = {
   'Prescription': () => closePage(),
-  'All Prescriptions': () => { records.hidden = false; drawRecords(); show('All Prescriptions', records); },
-  'Saved Prescriptions': () => { records.hidden = false; drawRecords(); show('Saved Prescriptions', records); },
+  'All Prescriptions': () => { $('search').hidden = true; records.hidden = false; drawRecords(); show('All Prescriptions', records); },
+  'Saved Prescriptions': () => { $('search').hidden = false; records.hidden = false; drawRecords(); show('Saved Prescriptions', records); },
   'Drug Database': openDrugDatabase,
   'Templates': openTemplateManager,
   'Appointments': () => {
