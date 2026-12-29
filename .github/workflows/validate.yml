@@ -45,7 +45,7 @@ jobs:
           const swCache = (sw.match(/CACHE_NAME *= *["']([^"']+)/) || [])[1];
           const importerCache = (modules.match(/caches[.]open[(]["']([^"']+)/) || [])[1];
           if (!swCache || swCache !== importerCache) throw new Error('Cache mismatch: SW=' + swCache + ', importer=' + importerCache);
-          if (!sw.includes('"./modules.js"') || !sw.includes('"./assets/shifa-mark.svg"') || !/src=["']\.\/modules\.js(?:\?[^"']*)?["']/.test(index)) throw new Error('App modules or logo must be loaded and precached');
+          if (!/["']\.\/modules\.js(?:\?[^"']*)?["']/.test(sw) || !sw.includes('"./assets/shifa-mark.svg"') || !/src=["']\.\/modules\.js(?:\?[^"']*)?["']/.test(index)) throw new Error('App modules or logo must be loaded and precached');
           if (!manifest.icons || !manifest.icons.some(icon => icon.src === './assets/shifa-mark.svg')) throw new Error('Shifa icon is missing from PWA manifest');
           let total = 0, chunks = 0;
           for (const group of dataManifest.systems) {
