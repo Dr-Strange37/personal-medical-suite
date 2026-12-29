@@ -319,6 +319,16 @@ async function restoreEncryptedBackup(file,pass){
  await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
  await renderAll();if(typeof refresh==="function")refresh();return true;
 }
+function renderPracticeSettings(){
+ const section=$("settings");if(!section||section.querySelector("#practiceProfilePanel"))return;
+ const c=panel("Doctor & chamber profile","Your details are reused automatically on new prescription pads and appointment serials");c.id="practiceProfilePanel";
+ const form=node("form");const grid=node("div","clinical-grid");
+ const defs=[["Doctor's name","spDoctor"],["Qualification","spQualification"],["BMDC registration","spBmdc"],["Primary chamber name","spChamber"],["Chamber address","spAddress"],["Contact number","spPhone"],["Prescription pad header","spPadHeader"],["Prescription footer / note","spFooter"]];
+ defs.forEach(([label,id])=>grid.append(field(label,id,id==="spFooter"?"textarea":"text")));
+ form.append(grid);const actions=node("div","form-actions");const saveBtn=node("button","primary","Save practice profile");saveBtn.type="submit";actions.append(saveBtn);form.append(actions);const status=node("div","notice","Saved only on this device.");form.append(status);c.append(form);section.append(c);
+ getMeta("practiceProfile").then(data=>{if(!data)return;const map={spDoctor:"doctor",spQualification:"qualification",spBmdc:"bmdc",spChamber:"chamber",spAddress:"address",spPhone:"phone",spPadHeader:"padHeader",spFooter:"footer"};Object.entries(map).forEach(([id,key])=>{if($(id))$(id).value=data[key]||""})}).catch(e=>status.textContent="Could not load profile: "+e.message);
+ form.addEventListener("submit",async e=>{e.preventDefault();const value={key:"practiceProfile",doctor:$("spDoctor").value.trim(),qualification:$("spQualification").value.trim(),bmdc:$("spBmdc").value.trim(),chamber:$("spChamber").value.trim(),address:$("spAddress").value.trim(),phone:$("spPhone").value.trim(),padHeader:$("spPadHeader").value.trim(),footer:$("spFooter").value.trim(),updatedAt:new Date().toISOString()};try{await setMeta(value);status.textContent="Practice profile saved. New prescriptions will use these details by default."}catch(error){status.textContent="Could not save profile: "+error.message}});
+}
 function renderBackupSettings(){
  const section=$("settings");if(!section||section.querySelector("#backupPanel"))return;
  const c=panel("Encrypted backup & restore","AES-256-GCM encrypted backup file");
@@ -349,7 +359,7 @@ function boot(){
  };
  req.onsuccess=async()=>{
   db=req.result;db.onversionchange=()=>db.close();ready=true;
-  try{renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
+  try{renderPracticeSettings();renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
   catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}
  };
  req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"};
