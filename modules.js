@@ -128,7 +128,9 @@ function prescriptionItemRow(onRemove){
  const removeBtn=btn("Remove","small-btn danger-btn",()=>{onRemove(wrap)});head.append(removeBtn);wrap.append(head);
  const grid=node("div","clinical-grid");
  const makeInput=(label,key,placeholder)=>{const w=node("div","field");const l=node("label","",label);const input=node("input");input.placeholder=placeholder||label;input.dataset.rx=key;w.append(l,input);grid.append(w);return input};
- const medicine=makeInput("Brand / generic name","medicine","Search brand or generic name");
+ const makeSelect=(label,key,options)=>{const w=node("div","field");w.append(node("label","",label));const sel=node("select");sel.dataset.rx=key;options.forEach(v=>{const o=node("option","",v);o.value=v;sel.append(o)});w.append(sel);grid.append(w);return sel};
+ const medicineType=makeSelect("Type","type",["Tablet","Capsule","Syrup","Suspension","Injection","Drop","Cream","Ointment","Inhaler","Suppository","Other"]);
+ const medicine=makeInput("Brand Name / Generic","medicine","Search brand or generic name");
  const generic=makeInput("Generic name","generic","Generic name");
  const strength=makeInput("Strength","strength","e.g. 500 mg");
  const form=makeInput("Dosage form","form","Tablet / capsule / syrup");
@@ -138,6 +140,7 @@ function prescriptionItemRow(onRemove){
  const frequency=makeInput("Frequency","frequency","e.g. 1+0+1");
  const duration=makeInput("Duration","duration","e.g. 5 days");
  const instruction=makeInput("Special instruction","instructions","Before/after food etc.");
+ const doseTiming=makeSelect("Food timing","foodTiming",["—","Before food","After food","With food","At bedtime","Empty stomach"]);
  const suggestions=node("div","");suggestions.style.gridColumn="1 / -1";grid.append(suggestions);wrap.append(grid);
  let timer;
  medicine.addEventListener("input",()=>{
@@ -162,7 +165,7 @@ function prescriptionItemRow(onRemove){
    }catch(error){suggestions.append(node("span","notice","Medicine search unavailable: "+error.message))}
   },180);
  });
- wrap._read=()=>{const out={};wrap.querySelectorAll("input[data-rx]").forEach(i=>out[i.dataset.rx]=i.value.trim());return out};
+ wrap._read=()=>{const out={};wrap.querySelectorAll("input[data-rx],select[data-rx]").forEach(i=>out[i.dataset.rx]=i.value.trim());return out};
  return wrap;
 }
 async function renderPrescriptions(){
@@ -207,7 +210,7 @@ async function renderPrescriptions(){
  const languageWrap=selectField("Prescription language","rxLanguage",[["en","English"],["bn","বাংলা"]]);g.append(languageWrap);
  const complaint=addField("Chief complaints (C/C)","rxComplaint","textarea","Symptoms, duration, relevant positives and negatives");
  const examination=addField("History / examination (H/O & O/E)","rxExamination","textarea","Relevant history, vitals and examination findings");
- const diagnosis=addField("Diagnosis / assessment","rxDiagnosis","textarea","Working diagnosis, differential and clinical assessment");
+ const diagnosis=addField("Disease / Condition / Dx","rxDiagnosis","textarea","Disease, condition or diagnosis");
  const investigations=addField("Investigations / reports","rxInvestigations","textarea","Tests advised, reports reviewed and key results");
  const advice=addField("Advice & non-drug management","rxAdvice","textarea","Diet, fluids, activity, counselling and precautions");
  const followup=addField("Follow-up & safety-net advice","rxFollowup","textarea","Review date, danger signs and when to seek urgent care");
@@ -228,11 +231,29 @@ async function renderPrescriptions(){
  const weight=addContext("Weight (kg)","weight","kg","number");
  const height=addContext("Height (cm)","height","cm","number");
  const bmi=addContext("BMI (auto-calculated)","bmi","kg/m²");bmi.readOnly=true;
+ const heightParts=()=>{const ft=Number(contextFields.heightFeet.value),inch=Number(contextFields.heightInch.value);if(ft||inch){height.value=((ft*12+inch)*2.54).toFixed(1);updateBmi()}};
+ contextFields.heightFeet.addEventListener("input",heightParts);contextFields.heightInch.addEventListener("input",heightParts);
  addContext("General condition","general","General appearance, pallor, jaundice, oedema");
- addContext("Cardiovascular system","cvs","Heart sounds, murmurs, perfusion");
+ addContext("Heart / CVS","cvs","Heart sounds, murmurs, perfusion");
+ addContext("Heart sounds","heart","S1 + S2 + M0");
+ addContext("Lungs","lungs","NAD / air entry / added sounds");
  addContext("Respiratory system","respiratory","Air entry, breath sounds, added sounds");
- addContext("Abdomen","abdomen","Soft/tenderness/organomegaly");
+ addContext("Abdomen","abdomen","Soft, non-tender / organomegaly");
  addContext("CNS / neurological","cns","Consciousness, orientation, focal signs");
+ addContext("Anaemia","anaemia","Present / absent");
+ addContext("Jaundice","jaundice","Present / absent");
+ addContext("Cyanosis","cyanosis","Present / absent");
+ addContext("Oedema","oedema","Present / absent");
+ addContext("Present history","presentHistory","Relevant present history","textarea");
+ addContext("Notes","notes","Additional clinical notes","textarea");
+ addContext("Insulin","insulin","Units / regimen");
+ addContext("Z-Score","zScore","Z-score");
+ addContext("BMR","bmr","kcal/day");
+ addContext("EDD","edd","Expected date of delivery");
+ addContext("Height (feet)","heightFeet","Feet");
+ addContext("Height (inch)","heightInch","Inches");
+ addContext("Ideal weight","idealWeight","kg");
+ addContext("Weight class","weightClass","Underweight / ideal / overweight");
  const updateBmi=()=>{const w=Number(weight.value),h=Number(height.value);bmi.value=w>0&&h>0?(w/((h/100)**2)).toFixed(1):""};
  weight.addEventListener("input",updateBmi);height.addEventListener("input",updateBmi);
  contextCard.classList.add("rx-context-card");contextCard.append(contextGrid);editor.append(contextCard);
@@ -254,7 +275,7 @@ async function renderPrescriptions(){
   const itemHead=item.querySelector(".card-head");
   itemHead.append(btn("↑","small-btn",()=>{const i=itemForms.indexOf(item);if(i>0){const prev=itemForms[i-1];itemsBox.insertBefore(item,prev);itemForms.splice(i,1);itemForms.splice(i-1,0,item);markDirty()}}),btn("↓","small-btn",()=>{const i=itemForms.indexOf(item);if(i>=0&&i<itemForms.length-1){const next=itemForms[i+1];itemsBox.insertBefore(next,item);itemForms.splice(i,1);itemForms.splice(i+1,0,item);markDirty()}}),btn("Duplicate","small-btn",()=>{const copy=item._read();const clone=addItem(copy);itemsBox.insertBefore(clone,item.nextSibling);const oldIndex=itemForms.indexOf(item);itemForms.splice(itemForms.indexOf(clone),1);itemForms.splice(oldIndex+1,0,clone);markDirty()}));
   item.querySelectorAll("input").forEach(input=>input.addEventListener("input",markDirty));
-  if(data){item.querySelectorAll("input[data-rx]").forEach(input=>{input.value=data[input.dataset.rx]||""})}
+  if(data){item.querySelectorAll("input[data-rx],select[data-rx]").forEach(input=>{input.value=data[input.dataset.rx]||input.value})}
   return item;
  };
  addItem();const addMedicine=btn("＋ Add another medicine","secondary",()=>{addItem();saveStatus.textContent="Unsaved changes"});medicineCard.classList.add("rx-medicine-card");medicineCard.append(itemsBox,addMedicine);editor.append(medicineCard);
@@ -349,9 +370,9 @@ function printPrescription(rx,patient,existingWindow=null){
  const w=existingWindow||window.open("","_blank");if(!w){alert("Allow pop-ups for printing. On iPad, use Share → Print if the print sheet does not open automatically.");return}
  const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const bn=rx.language==="bn";const labels=bn?{title:"চিকিৎসাপত্র",patient:"রোগীর নাম",date:"তারিখ",age:"বয়স",diagnosis:"রোগ নির্ণয়",cc:"প্রধান অভিযোগ",oe:"পরীক্ষা",history:"পূর্ববর্তী ইতিহাস",vitals:"শারীরিক পরিমাপ",systems:"শারীরিক পরীক্ষা",tests:"পরীক্ষা-নিরীক্ষা",medicine:"ওষুধ",dose:"মাত্রা",route:"পথ",frequency:"সেবনবিধি",duration:"সময়কাল",instruction:"নির্দেশনা",advice:"পরামর্শ",followup:"পরবর্তী সাক্ষাৎ",signature:"চিকিৎসকের স্বাক্ষর"}:{title:"MEDICAL PRESCRIPTION",patient:"Patient",date:"Date",age:"Age",diagnosis:"Diagnosis",cc:"Chief complaints",oe:"Examination",history:"Medical history",vitals:"Vitals",systems:"Systemic examination",tests:"Investigations",medicine:"Medicine",dose:"Dose",route:"Route",frequency:"Frequency",duration:"Duration",instruction:"Instructions",advice:"Advice",followup:"Follow-up",signature:"Doctor's signature"};
- const items=rx.items||[];const rows=items.map((m,i)=>{const medicine=m.medicine||m.generic_brand||"";return "<tr><td>"+(i+1)+"</td><td><b>"+safe(medicine)+"</b><br>"+safe([m.generic,m.strength,m.form,m.manufacturer].filter(Boolean).join(" · "))+"</td><td>"+safe(m.dose||"")+"</td><td>"+safe(m.route||"")+"</td><td>"+safe(m.frequency||"")+"</td><td>"+safe(m.duration||"")+"</td><td>"+safe(m.instructions||"")+"</td></tr>"}).join("");
+ const items=rx.items||[];const rows=items.map((m,i)=>{const medicine=m.medicine||m.generic_brand||"";return "<tr><td>"+(i+1)+"</td><td><b>"+safe(medicine)+"</b><br>"+safe([m.type,m.generic,m.strength,m.form,m.manufacturer].filter(Boolean).join(" · "))+"</td><td>"+safe(m.dose||"")+"</td><td>"+safe(m.route||"")+"</td><td>"+safe(m.frequency||"")+"</td><td>"+safe(m.duration||"")+"</td><td>"+safe([m.foodTiming,m.instructions].filter(Boolean).join(" · "))+"</td></tr>"}).join("");
  const section=(label,value)=>value?"<section><b>"+label+":</b><div>"+safe(value).replace(/\n/g,"<br>")+"</div></section>":"";
- w.document.write("<!doctype html><html lang='"+(bn?"bn":"en")+"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>"+labels.title+"</title><style>@page{size:"+safe(rx.paperSize||"A4")+";margin:14mm}body{font:14px Arial,'Noto Sans Bengali',sans-serif;color:#111;margin:0}.header{text-align:center;border-bottom:2px solid #222;padding:8px 0 12px;margin-bottom:12px}.header h1{font-size:20px;margin:0 0 5px}.patient{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #aaa;padding:8px 0}.section{margin:10px 0}section{margin:9px 0;white-space:normal}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #888;padding:7px;text-align:left;vertical-align:top}th{background:#eee}.sign{margin-top:55px;text-align:right}.muted{color:#555;font-size:12px}@media print{button{display:none}}</style></head><body><header class='header'>"+((rx.printHeaderEnabled===false)?"":(rx.header?"<h1>"+safe(rx.header)+"</h1>":"")+"<h2>"+labels.title+"</h2>")+"</header><div class='patient'><div><b>"+labels.patient+":</b> "+safe(patientData.name||"Patient")+"<br>"+safe(patientData.age?labels.age+": "+patientData.age:"")+" "+safe(patientData.gender||"")+"<br>"+safe(patientData.phone||"")+"<br>"+safe(patientData.regNo||"")+"<br>Patient ID: "+safe(patientData.id||patientData.patientId||rx.patientId||"")+(rx.visitNo?"<br>Visit No.: "+safe(rx.visitNo):"")+"</div><div><b>"+labels.date+":</b> "+safe(rx.date)+"<br>"+safe(patientData.address||"")+"</div></div>"+section(labels.history,[rx.pastHistory&&"Past medical history: "+rx.pastHistory,rx.surgicalHistory&&"Past surgical history: "+rx.surgicalHistory,rx.drugHistory&&"Drug history: "+rx.drugHistory,rx.allergies&&"Allergies: "+rx.allergies].filter(Boolean).join("\n"))+section(labels.vitals,[rx.bp&&"BP: "+rx.bp,rx.pulse&&"Pulse: "+rx.pulse,rx.temperature&&"Temperature: "+rx.temperature,rx.respiratoryRate&&"RR: "+rx.respiratoryRate,rx.spo2&&"SpO₂: "+rx.spo2,rx.weight&&"Weight: "+rx.weight+" kg",rx.height&&"Height: "+rx.height+" cm",rx.bmi&&"BMI: "+rx.bmi].filter(Boolean).join(" · "))+section(labels.systems,[rx.general&&"General: "+rx.general,rx.cvs&&"CVS: "+rx.cvs,rx.respiratory&&"Respiratory: "+rx.respiratory,rx.abdomen&&"Abdomen: "+rx.abdomen,rx.cns&&"CNS: "+rx.cns].filter(Boolean).join("\n"))+section(labels.cc,rx.complaints)+section(labels.oe,rx.examination)+section(labels.diagnosis,rx.diagnosis)+"<table><thead><tr><th>#</th><th>"+labels.medicine+"</th><th>"+labels.dose+"</th><th>"+labels.route+"</th><th>"+labels.frequency+"</th><th>"+labels.duration+"</th><th>"+labels.instruction+"</th></tr></thead><tbody>"+rows+"</tbody></table>"+section(labels.tests,rx.investigations)+section(labels.advice,rx.advice)+section(labels.followup,rx.followup)+"<div class='sign'>"+safe(rx.doctor||"")+"<br>"+labels.signature+"</div>"+(rx.footer?"<div class='muted' style='margin-top:14px;text-align:center'>"+safe(rx.footer)+"</div>":"")+"<script>window.onload=()=>window.print()<\\/script></body></html>");
+ w.document.write("<!doctype html><html lang='"+(bn?"bn":"en")+"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>"+labels.title+"</title><style>@page{size:"+safe(rx.paperSize||"A4")+";margin:14mm}body{font:14px Arial,'Noto Sans Bengali',sans-serif;color:#111;margin:0}.header{text-align:center;border-bottom:2px solid #222;padding:8px 0 12px;margin-bottom:12px}.header h1{font-size:20px;margin:0 0 5px}.patient{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #aaa;padding:8px 0}.section{margin:10px 0}section{margin:9px 0;white-space:normal}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #888;padding:7px;text-align:left;vertical-align:top}th{background:#eee}.sign{margin-top:55px;text-align:right}.muted{color:#555;font-size:12px}@media print{button{display:none}}</style></head><body><header class='header'>"+((rx.printHeaderEnabled===false)?"":(rx.header?"<h1>"+safe(rx.header)+"</h1>":"")+"<h2>"+labels.title+"</h2>")+"</header><div class='patient'><div><b>"+labels.patient+":</b> "+safe(patientData.name||"Patient")+"<br>"+safe(patientData.age?labels.age+": "+patientData.age:"")+" "+safe(patientData.gender||"")+"<br>"+safe(patientData.phone||"")+"<br>"+safe(patientData.regNo||"")+"<br>Patient ID: "+safe(patientData.id||patientData.patientId||rx.patientId||"")+(rx.visitNo?"<br>Visit No.: "+safe(rx.visitNo):"")+"</div><div><b>"+labels.date+":</b> "+safe(rx.date)+"<br>"+safe(patientData.address||"")+"</div></div>"+section(labels.history,[rx.pastHistory&&"Past medical history: "+rx.pastHistory,rx.surgicalHistory&&"Past surgical history: "+rx.surgicalHistory,rx.drugHistory&&"Drug history: "+rx.drugHistory,rx.allergies&&"Allergies: "+rx.allergies].filter(Boolean).join("\n"))+section(labels.vitals,[rx.bp&&"BP: "+rx.bp,rx.pulse&&"Pulse: "+rx.pulse,rx.temperature&&"Temperature: "+rx.temperature,rx.respiratoryRate&&"RR: "+rx.respiratoryRate,rx.spo2&&"SpO₂: "+rx.spo2,rx.weight&&"Weight: "+rx.weight+" kg",(rx.heightFeet||rx.heightInch)?("Height: "+(rx.heightFeet||0)+" ft "+(rx.heightInch||0)+" in"):rx.height&&"Height: "+rx.height+" cm",rx.bmi&&"BMI: "+rx.bmi,rx.insulin&&"Insulin: "+rx.insulin,rx.zScore&&"Z-Score: "+rx.zScore,rx.bmr&&"BMR: "+rx.bmr,rx.edd&&"EDD: "+rx.edd,rx.idealWeight&&"Ideal weight: "+rx.idealWeight,rx.weightClass&&"Weight class: "+rx.weightClass].filter(Boolean).join(" · "))+section(labels.systems,[rx.general&&"General: "+rx.general,rx.cvs&&"CVS: "+rx.cvs,rx.heart&&"Heart: "+rx.heart,rx.lungs&&"Lungs: "+rx.lungs,rx.respiratory&&"Respiratory: "+rx.respiratory,rx.abdomen&&"Abdomen: "+rx.abdomen,rx.cns&&"CNS: "+rx.cns,rx.anaemia&&"Anaemia: "+rx.anaemia,rx.jaundice&&"Jaundice: "+rx.jaundice,rx.cyanosis&&"Cyanosis: "+rx.cyanosis,rx.oedema&&"Oedema: "+rx.oedema].filter(Boolean).join("\n"))+section(labels.cc,rx.complaints)+section(labels.oe,rx.examination)+section(labels.diagnosis,rx.diagnosis)+"<table><thead><tr><th>#</th><th>"+labels.medicine+"</th><th>"+labels.dose+"</th><th>"+labels.route+"</th><th>"+labels.frequency+"</th><th>"+labels.duration+"</th><th>"+labels.instruction+"</th></tr></thead><tbody>"+rows+"</tbody></table>"+section(labels.tests,rx.investigations)+section(labels.advice,rx.advice)+section(labels.followup,rx.followup)+"<div class='sign'>"+safe(rx.doctor||"")+"<br>"+labels.signature+"</div>"+(rx.footer?"<div class='muted' style='margin-top:14px;text-align:center'>"+safe(rx.footer)+"</div>":"")+"<script>window.onload=()=>window.print()<\\/script></body></html>");
  w.document.close();
 }
 
