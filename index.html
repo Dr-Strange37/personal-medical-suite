@@ -174,6 +174,12 @@
 .rx-calc-tabs{display:flex;gap:7px;overflow-x:auto;padding:8px 0 12px;border-bottom:1px solid var(--line);scrollbar-width:thin}.rx-calc-tabs button{white-space:nowrap;flex:none}.rx-calc-tabs button.active{background:var(--accent);color:#062026;border-color:var(--accent);font-weight:800}
 .rx-calc-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:12px}.rx-calc-panel[hidden]{display:none}.rx-calc-panel .notice{grid-column:1/-1}
 @media(max-width:900px){.rx-calc-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.rx-calc-panel{grid-template-columns:1fr}}
+
+.rx-calc-panel{grid-column:1/-1}
+.rx-history-checklist{display:flex;gap:8px 13px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:var(--panel2);padding:10px;border-radius:9px}
+.rx-history-checklist>strong{width:100%;font-size:11px;color:var(--muted)}
+.rx-history-option{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text)}
+.rx-history-option input{accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -355,6 +361,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=43"></script>
+<script src="./modules.js?v=44"></script>
 </body>
 </html>
