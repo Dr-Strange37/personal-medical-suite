@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v28")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v29")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -172,7 +172,7 @@ async function renderPrescriptions(){
  const names=new Map(patients.map(p=>[String(p.id),p.name||"Unknown patient"]));
  let editingId=null,currentVisitNo=null;
  const editor=panel("Prescription editor","Select a patient, write clinical notes and medicine orders, then save, edit or print.");
- editor.classList.add("rx-workspace");
+ editor.classList.add("rx-prescription-editor");
  const editorTop=node("div","rx-editor-toolbar");
  const modeLabel=node("span","badge","NEW PRESCRIPTION");modeLabel.id="rxEditorMode";
  const saveStatus=node("span","subtle","Unsaved changes");saveStatus.id="rxSaveStatus";
@@ -205,7 +205,7 @@ async function renderPrescriptions(){
  const investigations=addField("Investigations / reports","rxInvestigations","textarea","Tests advised, reports reviewed and key results");
  const advice=addField("Advice & non-drug management","rxAdvice","textarea","Diet, fluids, activity, counselling and precautions");
  const followup=addField("Follow-up & safety-net advice","rxFollowup","textarea","Review date, danger signs and when to seek urgent care");
- fieldsCard.append(g);editor.append(fieldsCard);
+ fieldsCard.classList.add("rx-fields-card");fieldsCard.append(g);editor.append(fieldsCard);
  const padCard=panel("Prescription pad & print layout","Choose a chamber pad or print on blank paper.");
  const padGrid=node("div","clinical-grid");
  const padProfileWrap=selectField("Chamber / pad profile","rxPadProfile",padProfiles.map(p=>[p.id,p.name]));padGrid.append(padProfileWrap);
@@ -215,16 +215,19 @@ async function renderPrescriptions(){
  const paperWrap=selectField("Paper size","rxPaperSize",[["A4","A4"],["A5","A5"],["Letter","Letter"]]);padGrid.append(paperWrap);
  let activePadFooter=defaultChamber?.footer??practice?.footer??"";
  const applyPadProfile=()=>{const p=padProfiles.find(x=>String(x.id)===padProfileSelect.value)||padProfiles[0];printHeader.value=p.padHeader||[p.name,p.address,p.phone].filter(Boolean).join(" · ");activePadFooter=p.footer||practice?.footer||""};
- applyPadProfile();padProfileSelect.addEventListener("change",applyPadProfile);padCard.append(padGrid);editor.append(padCard);
+ applyPadProfile();padProfileSelect.addEventListener("change",applyPadProfile);padCard.classList.add("rx-pad-card");padCard.append(padGrid);editor.append(padCard);
  const medicineCard=panel("Medicine orders (Rx)","Add multiple medicines. Search the local Bangladesh catalogue by brand, generic or indication; manual entry is also allowed.");
  const itemsBox=node("div","rx-medicine-list");const itemForms=[];
  const addItem=(data={})=>{
   const item=prescriptionItemRow(w=>{const i=itemForms.indexOf(w);if(i>=0)itemForms.splice(i,1);w.remove();saveStatus.textContent="Unsaved changes"});
   itemForms.push(item);itemsBox.append(item);
+  const itemHead=item.querySelector(".card-head");
+  itemHead.append(btn("↑","small-btn",()=>{const i=itemForms.indexOf(item);if(i>0){const prev=itemForms[i-1];itemsBox.insertBefore(item,prev);itemForms.splice(i,1);itemForms.splice(i-1,0,item);markDirty()}}),btn("↓","small-btn",()=>{const i=itemForms.indexOf(item);if(i>=0&&i<itemForms.length-1){const next=itemForms[i+1];itemsBox.insertBefore(next,item);itemForms.splice(i,1);itemForms.splice(i+1,0,item);markDirty()}}),btn("Duplicate","small-btn",()=>{const copy=item._read();const clone=addItem(copy);itemsBox.insertBefore(clone,item.nextSibling);const oldIndex=itemForms.indexOf(item);itemForms.splice(itemForms.indexOf(clone),1);itemForms.splice(oldIndex+1,0,clone);markDirty()}));
+  item.querySelectorAll("input").forEach(input=>input.addEventListener("input",markDirty));
   if(data){item.querySelectorAll("input[data-rx]").forEach(input=>{input.value=data[input.dataset.rx]||""})}
   return item;
  };
- addItem();const addMedicine=btn("＋ Add another medicine","secondary",()=>{addItem();saveStatus.textContent="Unsaved changes"});medicineCard.append(itemsBox,addMedicine);editor.append(medicineCard);
+ addItem();const addMedicine=btn("＋ Add another medicine","secondary",()=>{addItem();saveStatus.textContent="Unsaved changes"});medicineCard.classList.add("rx-medicine-card");medicineCard.append(itemsBox,addMedicine);editor.append(medicineCard);
  const actionBar=node("div","form-actions rx-main-actions");
  const saveBtn=node("button","primary","Save prescription");saveBtn.type="button";
  const savePrintBtn=btn("Save & print","secondary",()=>saveCurrent(true));
@@ -235,7 +238,7 @@ async function renderPrescriptions(){
  const clinicalRecords=await getAll("clinicalRecords");
  const suggestionValues=[...clinicalRecords.map(x=>x.finalDiagnosis||x.provisional),...prescriptions.map(x=>x.diagnosis)].map(x=>String(x||"").trim()).filter(Boolean);
  [...new Set(suggestionValues)].slice(0,16).forEach(value=>{const b=btn(value,"small-btn",()=>{diagnosis.value=value;saveStatus.textContent="Unsaved changes"});b.style.margin="3px";suggestionBox.append(b)});
- editor.append(diagnosisSuggestions);section.append(editor);
+ diagnosisSuggestions.classList.add("rx-diagnosis-suggestions");editor.append(diagnosisSuggestions);section.append(editor);
  function markDirty(){saveStatus.textContent="Unsaved changes"}
  [date,doctor,complaint,examination,diagnosis,investigations,advice,followup,printHeader].forEach(el=>el.addEventListener("input",markDirty));
  [templateWrap,languageWrap,padProfileWrap,printModeWrap,paperWrap].forEach(w=>w.querySelector("select").addEventListener("change",markDirty));
