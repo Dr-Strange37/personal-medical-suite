@@ -25,3 +25,11 @@ Personal offline prescription and medical management app
 - Service worker cache and medicine importer cache are aligned at **medical-suite-v20**.
 
 - Prescription validation also permits a documented non-drug management plan without forcing an unnecessary medicine order.
+
+
+## Shifa branding and ZilSoft-inspired rebuild (2026-12-29)
+- Public-facing application name and PWA name changed to **Shifa**. Repository slug and IndexedDB database name intentionally remain unchanged to preserve the installed app origin and existing local records.
+- Service worker and medicine-import cache aligned at **medical-suite-v21**; module importer cache updated to the same version.
+- Next rebuild scope follows ZilSoft's publicly documented workflows: automatic patient registration identifiers, barcode-ready patient lookup (ID / registration / mobile / address), patient autofill, disease suggestions, brand/generic/indication medicine search, Bangla/English prescription templates, custom pad and headerless printing, file/image attachments, backup/restore, appointments/serial workflow, and optional SMS integration where a supported provider is available.
+- ZilSoft's proprietary source and authenticated internal UI are not publicly available; Shifa will reproduce documented workflows and provide its own implementation, not copy private code or claim pixel-identical parity.
+- No patient/clinical data stores were cleared or migrated. IndexedDB schema remains version **7**.
