@@ -87,3 +87,5 @@ Personal offline prescription and medical management app
 - Medicine rows can be added, removed, duplicated, and reordered. Existing saved prescriptions remain in the same IndexedDB store; no schema change.
 - Prescription editor CSS was updated for a two-column desktop layout and responsive tablet/mobile layout. Service Worker and medicine importer caches aligned to **medical-suite-v29**.
 - Static syntax validation performed after this correction; runtime and iPad print behavior still require user-side testing.
+
+- Final prescription-editor cache revision: **medical-suite-v30**. The Save & Print control has a single save handler to prevent duplicate submissions.
