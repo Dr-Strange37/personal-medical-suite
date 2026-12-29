@@ -1,0 +1,67 @@
+{
+  "dataset": "BDMedData",
+  "snapshotDate": "2025-12",
+  "source": "DGDA registered products via BDMedData",
+  "license": "CC0",
+  "totalRecords": 51755,
+  "systems": [
+    {
+      "name": "Allopathic",
+      "key": "allopathic",
+      "records": 35015,
+      "files": [
+        "allopathic-01.json",
+        "allopathic-02.json",
+        "allopathic-03.json",
+        "allopathic-04.json",
+        "allopathic-05.json",
+        "allopathic-06.json",
+        "allopathic-07.json",
+        "allopathic-08.json",
+        "allopathic-09.json",
+        "allopathic-10.json",
+        "allopathic-11.json",
+        "allopathic-12.json",
+        "allopathic-13.json",
+        "allopathic-14.json"
+      ]
+    },
+    {
+      "name": "Ayurvedic",
+      "key": "ayurvedic",
+      "records": 5138,
+      "files": [
+        "ayurvedic-01.json",
+        "ayurvedic-02.json",
+        "ayurvedic-03.json"
+      ]
+    },
+    {
+      "name": "Herbal",
+      "key": "herbal",
+      "records": 858,
+      "files": [
+        "herbal-01.json"
+      ]
+    },
+    {
+      "name": "Homeopathic and Biochemic",
+      "key": "homeopathic_and_biochemic",
+      "records": 2481,
+      "files": [
+        "homeopathic_and_biochemic-01.json"
+      ]
+    },
+    {
+      "name": "Unani",
+      "key": "unani",
+      "records": 8263,
+      "files": [
+        "unani-01.json",
+        "unani-02.json",
+        "unani-03.json",
+        "unani-04.json"
+      ]
+    }
+  ]
+}
