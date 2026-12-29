@@ -26,8 +26,8 @@ ol{padding-left:22px}
 li{margin-bottom:8px}
 li button{padding:2px 8px;margin-left:8px;font-size:13px}
 #letterhead{display:none}
-nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line)}
-nav button{white-space:nowrap}
+nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line);scrollbar-width:thin}
+nav button{width:auto;flex:0 0 auto;white-space:nowrap}
 main{max-width:1400px}
 .page-host{min-height:calc(100vh - 110px);padding:4px 2px 24px}.page-host[hidden]{display:none}.page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:16px}.page-heading h2{margin:0;font-size:22px}.page-heading button{white-space:nowrap}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
@@ -58,6 +58,12 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 <main>
  <div id="letterhead"></div>
  <section id="pageHost" class="page-host noprint" hidden><div class="page-heading"><h2 id="pageTitle"></h2><button id="pageBack" type="button">Back to Prescription</button></div><div id="pageContent" class="stack"></div></section>
+
+ <section class="noprint stack" id="savedRecordsSection">
+  <h2>Saved Prescriptions</h2>
+  <input id="search" placeholder="Search by name or mobile">
+  <ol id="records"></ol>
+ </section>
 
  <section class="grid" id="patient">
   <label>Patient Name<input id="name"></label>
@@ -133,12 +139,6 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
  </section>
   </section>
  </div>
-
- <section class="noprint stack">
-  <h2>Saved Prescriptions</h2>
-  <input id="search" placeholder="Search by name or mobile">
-  <ol id="records"></ol>
- </section>
 
  <section class="noprint">
   <label>Print Header (Doctor's Name, Qualification, Chamber)<textarea id="head"></textarea></label>
@@ -222,8 +222,9 @@ function chooseDrug(m){
 }
 function renderDrugSuggestions(rows){
  const box=$('drugSuggest');drugSuggestRows=rows;drugSuggestIndex=-1;box.replaceChildren();
- if(!rows.length){box.append(el('div',{className:'subtle',textContent:'No matching medicine found in the imported catalogue or personal entries.'}));box.hidden=false;$('drug').setAttribute('aria-expanded','true');return}
+ if(!rows.length){box.append(el('div',{className:'subtle',textContent:drugCatalogueInfo&&!drugCatalogueInfo.count?'National catalogue is not imported. Open Drug Database and download the catalogue.':'No matching medicine found in the imported catalogue or personal entries.'}));box.hidden=false;$('drug').setAttribute('aria-expanded','true');return}
  rows.forEach(m=>{
+  if(m.__error){box.append(el('div',{className:'subtle',textContent:m.__error}));return}
   const form=String(m.form||''),lower=form.toLowerCase();
   const short=/syrup|suspension/.test(lower)?'Syp':/capsule/.test(lower)?'Cap':/tablet|tab\b/.test(lower)?'Tab':form;
   const type=short?short+(short!==form?' ('+form+')':''):'Dosage form not listed';
@@ -249,9 +250,11 @@ async function searchDrugSuggestions(){
   const rows=[],keys=new Set();
   [...personal,...national].forEach(m=>{const key=[m.brand,m.generic,m.strength,m.manufacturer].join('|').toLowerCase();if(!keys.has(key)){keys.add(key);rows.push(m)}});
   renderDrugSuggestions(rows.slice(0,12));
- }catch(error){if(request===drugSuggestRequest)renderDrugSuggestions([])}
+ }catch(error){if(request===drugSuggestRequest)renderDrugSuggestions([{__error:'Drug Database connection error: '+(error.message||'Unknown error')}])}
 }
 $('drug').addEventListener('input',()=>{clearTimeout(drugSuggestTimer);drugSuggestTimer=setTimeout(searchDrugSuggestions,180)});
+$('drug').addEventListener('focus',()=>{if($('drug').value.trim().length>=2)searchDrugSuggestions()});
+$('drugSuggest').addEventListener('pointerdown',event=>{if(event.target.closest('.drug-suggestion'))event.preventDefault()});
 $('drug').addEventListener('keydown',event=>{
  if($('drugSuggest').hidden)return;
  if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();drugSuggestIndex=(drugSuggestIndex+(event.key==='ArrowDown'?1:-1)+drugSuggestRows.length)%drugSuggestRows.length;[...$('drugSuggest').children].forEach((node,i)=>node.classList.toggle('active',i===drugSuggestIndex));}
@@ -485,7 +488,8 @@ const pages = {
   },
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
-Object.entries(pages).forEach(([t,f]) => $('menu').append(el('button', { textContent:t, onclick:f })));
+const menuOrder=['Prescription','All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','Page Setup','SMS'];
+menuOrder.forEach(t=>$('menu').append(el('button',{textContent:t,onclick:pages[t]})));
 $('view').onclick = () => {
   const copy = document.querySelector('main').cloneNode(true);
   copy.querySelector('#pageHost')?.remove();
