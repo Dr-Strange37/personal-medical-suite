@@ -81,6 +81,47 @@ async function updateDashboard(){
 }
 async function renderAll(){if(!ready)return;await Promise.all([renderAppointments(),renderPrescriptions(),renderMedicines(),renderInvestigations(),renderReports(),renderFollowups(),updateDashboard()])}
 function openProfile(id){if(typeof window.openProfile==="function")window.openProfile(id)}
-function boot(){if(typeof db!=="undefined"&&db)try{db.close()}catch(e){}const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=e=>{const d=e.target.result;const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};Object.entries(defs).forEach(([name,indexes])=>{let st;if(!d.objectStoreNames.contains(name))st=d.createObjectStore(name,{keyPath:"id",autoIncrement:true});else st=e.target.transaction.objectStore(name);indexes.forEach(([idx,path])=>{if(!st.indexNames.contains(idx))st.createIndex(idx,path,{unique:false})})})};req.onsuccess=async()=>{db=req.result;db.onversionchange=()=>db.close();ready=true;try{await renderAll();if(typeof refresh==="function")refresh()}catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}};req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"}}
+
+async function bytesToB64(buffer){const bytes=new Uint8Array(buffer);let out="";for(let i=0;i<bytes.length;i+=0x8000)out+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(out)}
+function b64ToBytes(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0))}
+async function blobToRecord(value){if(value instanceof Blob)return {__blob:true,type:value.type,data:await bytesToB64(await value.arrayBuffer())};return value}
+async function recordFromBackup(value){if(value&&value.__blob)return new Blob([b64ToBytes(value.data)],{type:value.type||"application/octet-stream"});return value}
+async function deriveBackupKey(pass,salt){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
+function downloadFile(name,content){const url=URL.createObjectURL(new Blob([content],{type:"application/json"}));const a=node("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+async function exportEncryptedBackup(pass){
+ const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups"];
+ const data={};for(const name of names){data[name]=(await getAll(name)).map(async x=>{const y={...x};if(y.blob)y.blob=await blobToRecord(y.blob);return y});data[name]=await Promise.all(data[name])}
+ const payload={format:"PersonalMedicalSuiteEncryptedBackup",version:1,createdAt:new Date().toISOString(),stores:data};
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(pass,salt);
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(payload)));
+ const envelope={format:"PMS-ENCRYPTED-BACKUP",version:1,iterations:310000,salt:await bytesToB64(salt),iv:await bytesToB64(iv),ciphertext:await bytesToB64(cipher)};
+ downloadFile("personal-medical-suite-backup-"+today()+".pmsbackup",JSON.stringify(envelope));
+}
+async function restoreEncryptedBackup(file,pass){
+ const envelope=JSON.parse(await file.text());if(envelope.format!=="PMS-ENCRYPTED-BACKUP"||envelope.version!==1)throw Error("Unsupported backup format");
+ const key=await deriveBackupKey(pass,b64ToBytes(envelope.salt));let plain;
+ try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.iv)},key,b64ToBytes(envelope.ciphertext))}catch(e){throw Error("Incorrect passphrase or damaged backup")}
+ const payload=JSON.parse(new TextDecoder().decode(plain));if(payload.format!=="PersonalMedicalSuiteEncryptedBackup"||payload.version!==1||!payload.stores)throw Error("Backup contents are invalid");
+ const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups"];
+ for(const name of names){if(!Array.isArray(payload.stores[name]))throw Error("Backup is missing "+name)}
+ const restored={};for(const name of names)restored[name]=await Promise.all(payload.stores[name].map(async x=>{const y={...x};if(y.blob)y.blob=await recordFromBackup(y.blob);return y}));
+ if(!confirm("Restore this encrypted backup? Existing patient, visit, clinical and module records on this device will be replaced. This cannot be undone."))return false;
+ await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
+ await renderAll();if(typeof refresh==="function")refresh();return true;
+}
+function renderBackupSettings(){
+ const section=$("settings");if(!section||section.querySelector("#backupPanel"))return;
+ const c=panel("Encrypted backup & restore","AES-256-GCM encrypted backup file");
+ c.id="backupPanel";
+ const p=node("p","subtle","Create a password-encrypted backup of patient, clinical, prescription, appointment, investigation, follow-up and report data. The backup password is not stored. Keep it safe; it cannot be recovered.");
+ const pass=node("input");pass.type="password";pass.id="backupPass";pass.placeholder="Backup password (12+ characters)";pass.autocomplete="new-password";pass.style.cssText="width:100%;padding:12px;margin:8px 0;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px";
+ const exp=btn("Export encrypted backup","primary",async()=>{if(pass.value.length<12){msg(c,"Use a backup password of at least 12 characters.");return}try{await exportEncryptedBackup(pass.value);msg(c,"Encrypted backup file created. Store it somewhere private and safe.")}catch(e){msg(c,"Backup failed: "+e.message)}});
+ const file=node("input");file.type="file";file.accept=".pmsbackup,.json,application/json";file.style.cssText="display:block;width:100%;margin:12px 0";
+ const imp=btn("Restore selected backup","secondary",async()=>{if(!file.files[0]){msg(c,"Choose a backup file first.");return}if(pass.value.length<12){msg(c,"Enter the backup password.");return}try{const ok=await restoreEncryptedBackup(file.files[0],pass.value);if(ok)msg(c,"Backup restored successfully. Reopen the app if any screen appears stale.")}catch(e){msg(c,"Restore failed: "+e.message)}});
+ c.append(p,pass,exp,file,imp,node("p","notice","Important: this encrypts the backup file only. The live IndexedDB database is still not encrypted at rest. Keep using dummy data until full at-rest encryption and recovery testing are completed."));
+ section.append(c);
+}
+
+function boot(){if(typeof db!=="undefined"&&db)try{db.close()}catch(e){}const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=e=>{const d=e.target.result;const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};Object.entries(defs).forEach(([name,indexes])=>{let st;if(!d.objectStoreNames.contains(name))st=d.createObjectStore(name,{keyPath:"id",autoIncrement:true});else st=e.target.transaction.objectStore(name);indexes.forEach(([idx,path])=>{if(!st.indexNames.contains(idx))st.createIndex(idx,path,{unique:false})})})};req.onsuccess=async()=>{db=req.result;db.onversionchange=()=>db.close();ready=true;try{renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}};req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"}}
 window.addEventListener("load",boot);
 })();
