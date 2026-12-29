@@ -16,3 +16,10 @@ Personal offline prescription and medical management app
 - Service worker cache and medicine importer cache are aligned at **medical-suite-v18**.
 - Dataset remains BDMedData snapshot **2025-12**, 51,755 records across 24 chunks; dataset files and manifest are unchanged.
 - Static syntax and repository/deployment checks are required; this is not an iPad runtime test.
+
+
+## Prescription workflow upgrade (2026-12-29)
+- Prescription workspace redesigned around patient lookup, recent clinical history, reusable specialty templates, structured clinical notes, medicine catalogue suggestions, bilingual print labels, and a cleaner print layout.
+- Existing prescription records remain readable: legacy medicine item field names are supported by the print view.
+- IndexedDB schema remains version **7**; this update uses existing stores and does not migrate or clear patient data.
+- Service worker cache and medicine importer cache are aligned at **medical-suite-v19**.
