@@ -66,3 +66,14 @@ Personal offline prescription and medical management app
 - Prescription patient context now shows visit number and last-visit date based on the local visit history; the visit number is saved with each new prescription. Payment entry now requires an entered amount. Final cache revision: **medical-suite-v27**.
 
 - Encrypted backups now include the local doctor/chamber profile stored in appMeta as well as payments; older backup files without these optional stores remain compatible. Final cache revision: **medical-suite-v27**.
+
+
+## Shifa completion pass (2026-12-29)
+- Current IndexedDB schema is **8** in both the main application and module initializer. The payments store and appMeta store are present; no schema migration or patient-data deletion was performed in this pass.
+- Service Worker cache and medicine importer cache are both **medical-suite-v27**. modules.js is included in the Service Worker precache.
+- Added multiple chamber / prescription-pad profiles stored in appMeta (no schema change). Appointment chamber input offers saved chamber names; prescription creation can select a chamber-specific header and footer. Existing appointments and prescriptions are retained.
+- Added Shifa Arabic wordmark SVG and registered it as the PWA icon. App name remains Shifa; repository slug and IndexedDB database name remain unchanged.
+- Medicine dataset manifest remains BDMedData snapshot **2025-12**, 51,755 records across 24 JSON chunks. It is a static snapshot, not live pricing or a live DGDA feed.
+- GitHub Actions push workflow and commit status endpoints returned no runs/statuses for the prior release; Pages deployment remains unverified until the live URL is checked.
+- Live IndexedDB data is not encrypted at rest. Encrypted backup protects exported backup files only. Do not store real patient information until an independently reviewed encryption and recovery design has been implemented and tested.
+- Not implemented in this offline-only release: cloud sync, NAS backup automation, built-in AI, staff/role permissions, and direct SMS gateway sending. These require additional infrastructure, credentials, or security design and cannot safely be represented as completed.
