@@ -79,3 +79,11 @@ Personal offline prescription and medical management app
 - Not implemented in this offline-only release: cloud sync, NAS backup automation, built-in AI, staff/role permissions, and direct SMS gateway sending. These require additional infrastructure, credentials, or security design and cannot safely be represented as completed.
 
 - Final post-branding cache revision: **medical-suite-v28** in both the Service Worker and medicine importer; the Arabic SVG mark is included in the offline precache.
+
+
+## Prescription editor correction (2026-12-29)
+- Rebuilt the prescription workspace around writing and editing saved prescriptions. Existing prescription records can be reopened in the editor, updated in place, duplicated as a new prescription, printed, or deleted without deleting patient/clinical records.
+- Editor includes patient search and history, clinical templates, editable clinical sections, multiple reorderable medicine rows with local catalogue suggestions, chamber/pad selection, blank-paper or custom-header printing, paper-size selection, and a searchable saved-prescription list.
+- Medicine rows can be added, removed, duplicated, and reordered. Existing saved prescriptions remain in the same IndexedDB store; no schema change.
+- Prescription editor CSS was updated for a two-column desktop layout and responsive tablet/mobile layout. Service Worker and medicine importer caches aligned to **medical-suite-v29**.
+- Static syntax validation performed after this correction; runtime and iPad print behavior still require user-side testing.
