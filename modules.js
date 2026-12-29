@@ -43,7 +43,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v19")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v20")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -186,7 +186,7 @@ async function renderPrescriptions(){
  f.addEventListener("submit",async e=>{
   e.preventDefault();const patientId=Number(patientSelect.value);if(!patientId){msg(c,"Select a patient first.");return}
   const items=itemForms.map(w=>w._read()).filter(x=>Object.values(x).some(Boolean));
-  if(!items.length){msg(c,"Add at least one medicine, or enter a documented non-drug plan and add a medicine order only when appropriate.");return}
+  if(!items.length&&!advice.value.trim()){msg(c,"Add a medicine order or enter a non-drug advice / management plan.");return}
   const record={patientId,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,items,createdAt:new Date().toISOString()};
   try{await save("prescriptions",record);await renderAll()}catch(error){msg(c,"Could not save prescription: "+error.message)}
  });
