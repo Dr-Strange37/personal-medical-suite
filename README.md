@@ -4,7 +4,7 @@ Personal offline prescription and medical management app
 
 ## Application version audit (2026-12-29)
 - IndexedDB schema version: **7**. Both the main application and module initializer open version 7; the main upgrade handler creates every required store and index before modules initialize.
-- Service worker cache version: **medical-suite-v17**.
+- Service worker cache version at that audit point: **medical-suite-v17** (superseded by the v20 and v21 audits below).
 - Bangladesh medicine catalogue snapshot: **2025-12** (51,755 source records; not a live feed).
 - Local AI, NAS backup, and multi-user/staff roles are not implemented.
 - Static source validation does not replace testing on the target iPad/Safari installation.
@@ -33,3 +33,10 @@ Personal offline prescription and medical management app
 - Next rebuild scope follows ZilSoft's publicly documented workflows: automatic patient registration identifiers, barcode-ready patient lookup (ID / registration / mobile / address), patient autofill, disease suggestions, brand/generic/indication medicine search, Bangla/English prescription templates, custom pad and headerless printing, file/image attachments, backup/restore, appointments/serial workflow, and optional SMS integration where a supported provider is available.
 - ZilSoft's proprietary source and authenticated internal UI are not publicly available; Shifa will reproduce documented workflows and provide its own implementation, not copy private code or claim pixel-identical parity.
 - No patient/clinical data stores were cleared or migrated. IndexedDB schema remains version **7**.
+
+
+## Shifa patient registry update (2026-12-29)
+- Added address to patient registration and made patient lookup match name, mobile, address, numeric patient ID, and registration number.
+- New patients receive a deterministic human-readable registration number in the format **SHF-YYYY-000001**, derived from the auto-incremented patient ID. Existing patients retain their original IDs; missing registration numbers are generated for display and when that patient is next edited.
+- Patient profiles now show patient ID, registration number, and address. Existing patient records are updated additively; no store clearing or schema migration.
+- Latest IndexedDB schema remains **7**. Service worker and importer cache remain aligned at **medical-suite-v21**. PWA manifest name is **Shifa**.
