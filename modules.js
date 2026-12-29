@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v31")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v32")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -317,13 +317,15 @@ async function renderPrescriptions(){
   printPrescription(previewRecord,selectedPatient||previewRecord.patientSnapshot);
  }
  async function saveCurrent(andPrint=false){
-  const patientId=Number(patientSelect.value);if(!patientId){msg(editor,"Select a patient before saving.");return}
+  const printWindow=andPrint?window.open("","_blank"):null;
+  if(andPrint&&!printWindow){alert("Allow pop-ups for printing. Please enable pop-ups and try again.");return}
+  const patientId=Number(patientSelect.value);if(!patientId){if(printWindow)printWindow.close();msg(editor,"Select a patient before saving.");return}
   const items=itemForms.map(w=>w._read()).filter(x=>Object.values(x).some(Boolean));
-  if(!items.length&&!advice.value.trim()){msg(editor,"Add at least one medicine or enter a non-drug management plan.");return}
+  if(!items.length&&!advice.value.trim()){if(printWindow)printWindow.close();msg(editor,"Add at least one medicine or enter a non-drug management plan.");return}
   const selectedPatient=patients.find(p=>Number(p.id)===patientId);
   const old=editingId?prescriptions.find(x=>Number(x.id)===Number(editingId)):null;
   const record={...(old||{}),...(editingId?{id:editingId}:{}),patientId,visitNo:currentVisitNo||old?.visitNo||1,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperWrap.querySelector("select").value,printHeaderEnabled:printModeWrap.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,...Object.fromEntries(Object.entries(contextFields).map(([key,el])=>[key,el.value.trim()])),items,updatedAt:new Date().toISOString(),createdAt:old?.createdAt||new Date().toISOString()};
-  try{await save("prescriptions",record);saveStatus.textContent=editingId?"Prescription updated":"Prescription saved";const shouldPrint=andPrint;if(shouldPrint)printPrescription(record,selectedPatient||record.patientSnapshot);await renderAll()}catch(error){msg(editor,"Could not save prescription: "+(error.message||"database error"))}
+  try{await save("prescriptions",record);saveStatus.textContent=editingId?"Prescription updated":"Prescription saved";const shouldPrint=andPrint;if(shouldPrint)printPrescription(record,selectedPatient||record.patientSnapshot,printWindow);await renderAll()}catch(error){if(printWindow)printWindow.close();msg(editor,"Could not save prescription: "+(error.message||"database error"))}
  }
  saveBtn.addEventListener("click",()=>saveCurrent(false));
  const historyCard=panel("Saved prescriptions","Search, reopen and edit an existing prescription, duplicate it, or print it.");
@@ -342,9 +344,9 @@ async function renderPrescriptions(){
  historySearch.addEventListener("input",renderSaved);renderSaved();section.append(historyCard);
 
 }
-function printPrescription(rx,patient){
+function printPrescription(rx,patient,existingWindow=null){
  const patientData=typeof patient==="string"?{name:patient}:patient||rx.patientSnapshot||{};
- const w=window.open("","_blank");if(!w){alert("Allow pop-ups for printing. On iPad, use Share → Print if the print sheet does not open automatically.");return}
+ const w=existingWindow||window.open("","_blank");if(!w){alert("Allow pop-ups for printing. On iPad, use Share → Print if the print sheet does not open automatically.");return}
  const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const bn=rx.language==="bn";const labels=bn?{title:"চিকিৎসাপত্র",patient:"রোগীর নাম",date:"তারিখ",age:"বয়স",diagnosis:"রোগ নির্ণয়",cc:"প্রধান অভিযোগ",oe:"পরীক্ষা",history:"পূর্ববর্তী ইতিহাস",vitals:"শারীরিক পরিমাপ",systems:"শারীরিক পরীক্ষা",tests:"পরীক্ষা-নিরীক্ষা",medicine:"ওষুধ",dose:"মাত্রা",route:"পথ",frequency:"সেবনবিধি",duration:"সময়কাল",instruction:"নির্দেশনা",advice:"পরামর্শ",followup:"পরবর্তী সাক্ষাৎ",signature:"চিকিৎসকের স্বাক্ষর"}:{title:"MEDICAL PRESCRIPTION",patient:"Patient",date:"Date",age:"Age",diagnosis:"Diagnosis",cc:"Chief complaints",oe:"Examination",history:"Medical history",vitals:"Vitals",systems:"Systemic examination",tests:"Investigations",medicine:"Medicine",dose:"Dose",route:"Route",frequency:"Frequency",duration:"Duration",instruction:"Instructions",advice:"Advice",followup:"Follow-up",signature:"Doctor's signature"};
  const items=rx.items||[];const rows=items.map((m,i)=>{const medicine=m.medicine||m.generic_brand||"";return "<tr><td>"+(i+1)+"</td><td><b>"+safe(medicine)+"</b><br>"+safe([m.generic,m.strength,m.form,m.manufacturer].filter(Boolean).join(" · "))+"</td><td>"+safe(m.dose||"")+"</td><td>"+safe(m.route||"")+"</td><td>"+safe(m.frequency||"")+"</td><td>"+safe(m.duration||"")+"</td><td>"+safe(m.instructions||"")+"</td></tr>"}).join("");
