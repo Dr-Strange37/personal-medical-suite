@@ -191,7 +191,15 @@ function registrationFor(date, excludeId=null) {
   const d=String(date||today()).replaceAll('-','');
   const prefix=d.slice(2);
   const rows=load('rx-records',[]).filter(r=>r.id!==excludeId&&r.date===date);
-  const suffixes=rows.map(r=>String(r.reg||'')).filter(v=>new RegExp('^'+prefix+'\\d{3}
+  const suffixes=rows.map(r=>String(r.reg||'')).filter(v=>v.length===9&&v.slice(0,6)===prefix).map(v=>Number(v.slice(6))).filter(n=>Number.isInteger(n)&&n>0&&n<=999);
+  const serial=Math.max(rows.length,0,...suffixes)+1;
+  if(serial>999)throw new Error('This date already has 999 prescriptions.');
+  return prefix+String(serial).padStart(3,'0');
+}
+function fresh() {
+  const date=today();
+  fill({ date, reg: registrationFor(date), visit: 1, last: 0 });
+}
 function drawRecords() {
   const q = $('search').value.toLowerCase();
   const rows = load('rx-records', []).filter(r => (r.name + ' ' + r.mobile).toLowerCase().includes(q));
