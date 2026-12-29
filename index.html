@@ -225,6 +225,30 @@
 .rx-prescription-editor .rx-calc-panel{grid-column:1/-1}
 @media(max-width:900px){.rx-prescription-editor{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "toolbar" "lookup" "summary" "history" "clinical" "context" "calculator" "medicine" "rich" "pad" "templates" "diagnosis" "actions"!important}.rx-prescription-editor>.rx-main-actions{grid-column:1!important}}
 @media(max-width:620px){.rx-prescription-editor .rx-context-grid,.rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-page-layout-grid,.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:1fr!important}.rx-prescription-editor .rx-rich-editor{min-height:300px!important}}
+
+/* Responsive correction: keep the prescription workstation columns proportional */
+.rx-prescription-editor>*{min-width:0}
+@media(min-width:1201px){
+ .rx-prescription-editor{grid-template-columns:minmax(0,.98fr) minmax(0,1.45fr) minmax(0,.9fr)!important}
+ .rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(min-width:901px) and (max-width:1200px){
+ .rx-prescription-editor{grid-template-columns:minmax(0,.95fr) minmax(0,1.35fr)!important;grid-template-areas:
+ "head head" "toolbar toolbar" "lookup lookup" "summary summary"
+ "history medicine" "clinical medicine" "context rich"
+ "calculator pad" "templates diagnosis" "actions actions"!important}
+ .rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .rx-prescription-editor .rx-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:900px){
+ .rx-prescription-editor{grid-template-columns:minmax(0,1fr)!important}
+ .rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:620px){
+ .rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-context-grid,.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:minmax(0,1fr)!important}
+}
+
 </style>
 </head>
 <body>
@@ -406,6 +430,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=48"></script>
+<script src="./modules.js?v=49"></script>
 </body>
 </html>
