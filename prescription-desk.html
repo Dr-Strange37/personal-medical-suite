@@ -18,7 +18,7 @@ input,select,textarea,button{font:inherit;font-size:15px;color:var(--text);backg
 textarea{min-height:70px;resize:vertical}
 button{width:auto;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}.date-line{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap}.date-field{width:180px;min-width:145px}.date-actions{display:flex;align-items:end;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-left:auto}.date-actions button{white-space:nowrap}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}.date-line{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:nowrap;width:100%}.date-field{width:180px;min-width:145px;flex:0 0 180px}.date-actions{display:flex;align-items:end;justify-content:flex-end;gap:6px;flex-wrap:nowrap;margin-left:auto;min-width:0}.date-actions button{white-space:nowrap;flex:0 0 auto}
 .two{display:grid;gap:12px}
 @media(min-width:800px){.two{grid-template-columns:1fr 1.6fr}}
 .stack{display:grid;gap:8px;align-content:start}
@@ -29,6 +29,7 @@ li button{padding:2px 8px;margin-left:8px;font-size:13px}
 nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line)}
 nav button{white-space:nowrap}
 main{max-width:1400px}
+.page-host{min-height:calc(100vh - 110px);padding:4px 2px 24px}.page-host[hidden]{display:none}.page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:0 0 14px;margin-bottom:16px}.page-heading h2{margin:0;font-size:22px}.page-heading button{white-space:nowrap}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
 #editor{min-height:260px;border:1px solid #9ba9b7;border-radius:4px;padding:8px;background:#fff;color:#111}
 dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(--line);border-radius:6px}
@@ -55,6 +56,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 <nav id="menu"></nav>
 <main>
  <div id="letterhead"></div>
+ <section id="pageHost" class="page-host noprint" hidden><div class="page-heading"><h2 id="pageTitle"></h2><button id="pageBack" type="button">Back to Prescription</button></div><div id="pageContent" class="stack"></div></section>
 
  <section class="grid" id="patient">
   <label>Patient Name<input id="name"></label>
@@ -110,12 +112,6 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
   <section class="stack noprint">
    <h2>Templates</h2>
    <div id="tpl" class="stack"></div>
-   <h2>Drug Database</h2>
-   <input id="fc" placeholder="Company"><input id="fg" placeholder="Generic"><input id="fb" placeholder="Brand">
-   <div id="found" class="row"></div>
-  </section>
- </div>
-
  <section class="noprint stack">
   <h2>BMI & EDD</h2>
   <div class="grid">
@@ -134,6 +130,8 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
   </div>
   <div id="calc2" aria-live="polite"></div>
  </section>
+  </section>
+ </div>
 
  <section class="noprint stack">
   <h2>Saved Prescriptions</h2>
@@ -145,7 +143,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
   <label>Print Header (Doctor's Name, Qualification, Chamber)<textarea id="head"></textarea></label>
  </section>
 </main>
-<dialog id="dlg"><h2 id="dt"></h2><div id="db" class="stack"></div><p><button onclick="dlg.close()">বন্ধ করুন</button></p></dialog>
+<dialog id="dlg"><h2 id="dt"></h2><div id="db" class="stack"></div><p><button onclick="closePage()">বন্ধ করুন</button></p></dialog>
 <script>
 const $ = id => document.getElementById(id);
 const FIELDS = ['name','age','sex','mobile','address','reg','date','dx','cc','oe','ix','dh','past','present','notes','advice','follow','fee','wt','ft','in','lmp','visit','last'];
@@ -189,14 +187,274 @@ function fill(r) {
   currentId = r.id || null;
   drawMeds(); calc();
 }
+function registrationFor(date, excludeId=null) {
+  const d=String(date||today()).replaceAll('-','');
+  const prefix=d.slice(2);
+  const rows=load('rx-records',[]).filter(r=>r.id!==excludeId&&r.date===date);
+  const suffixes=rows.map(r=>String(r.reg||'')).filter(v=>new RegExp('^'+prefix+'\\d{3}
+function drawRecords() {
+  const q = $('search').value.toLowerCase();
+  const rows = load('rx-records', []).filter(r => (r.name + ' ' + r.mobile).toLowerCase().includes(q));
+  $('records').replaceChildren(...rows.map(r =>
+    item(`${r.name} · ${r.date} · ${r.dx}`, 'খুলুন', () => { fill(r); closePage(); scrollTo(0, 0); })));
+}
+$('add').onclick = () => {
+  const name = $('drug').value.trim();
+  if (!name) return $('drug').focus();
+  const u = $('unit').value;
+  const dur = u === 'চলবে' ? u : $('dur').value && `${$('dur').value} ${u}`;
+  meds.push([name, $('dose').value, $('meal').value, dur].filter(Boolean).join(' — '));
+  ['drug','dose','dur'].forEach(f => $(f).value = '');
+  drawMeds(); $('drug').focus();
+};
+$('save').onclick = () => {
+  if (!$('name').value.trim()) return alert('আগে রোগীর নাম লিখুন।');
+  try { if(!currentId || load('rx-records',[]).find(x=>x.id===currentId)?.date!==$('date').value) $('reg').value=registrationFor($('date').value,currentId); }
+  catch(error){return alert(error.message)}
+  const r = { id: currentId || Date.now(), meds, html: $('editor').innerHTML };
+  FIELDS.forEach(f => r[f] = $(f).value);
+  const all = load('rx-records', []).filter(x => x.id !== r.id);
+  if (store('rx-records', [r, ...all])) { currentId = r.id; drawRecords(); return true; }
+  return false;
+};
+const saveRx = $('save').onclick;
+$('save').onclick = () => { if (saveRx()) alert('সেভ হয়েছে'); };
+function printRx(noHead) {
+  document.body.classList.toggle('nohead', noHead);
+  document.querySelectorAll('main label').forEach(l => {
+    const f = l.querySelector('input,textarea,select');
+    l.classList.toggle('empty', !f.value);
+  });
+  $('pp').closest('.stack');
+  [['past','pp'],['present','pr'],['notes','pn']].forEach(([f,c]) => $(f).parentElement.classList.toggle('skip', !$(c).checked));
+  $('eddp').textContent = $('pe').checked ? ($('calc').textContent.match(/EDD: \S+/)?.[0] || '') : '';
+  print();
+}
+$('print').onclick = () => { if (saveRx()) printRx(false); };
+$('plain').onclick = () => { if (saveRx()) printRx(true); };
+$('new').onclick = () => { if (confirm('সেভ না করা লেখা মুছে যাবে। নতুন রোগী?')) fresh(); };
+$('search').oninput = drawRecords;
+$('date').addEventListener('change',()=>{if(!currentId)$('reg').value=registrationFor($('date').value)});
+['wt','ft','in','lmp'].forEach(f => $(f).oninput = calc);
+$('head').value = load('rx-head', '');
+$('letterhead').textContent = $('head').value;
+$('head').oninput = () => { $('letterhead').textContent = $('head').value; store('rx-head', $('head').value); };
+const el = (tag, props) => Object.assign(document.createElement(tag), props);
+
+let rpcSequence=0;
+const rpcPending=new Map();
+window.addEventListener("message",event=>{
+ if(event.source!==parent||event.origin!==location.origin)return;
+ const message=event.data||{},pending=rpcPending.get(message.id);if(!pending)return;
+ clearTimeout(pending.timer);rpcPending.delete(message.id);
+ if(message.ok)pending.resolve(message.result);else pending.reject(new Error(message.error||"Drug Database request failed."));
+});
+function rpc(action,payload={}){
+ return new Promise((resolve,reject)=>{
+  const id="shifa-drugdb-"+(++rpcSequence),timer=setTimeout(()=>{rpcPending.delete(id);reject(new Error("Drug Database is not responding. Reopen the prescription page."))},30000);
+  rpcPending.set(id,{resolve,reject,timer});parent.postMessage({id,action,payload},location.origin);
+ });
+}
+let legacyDrugMigration;
+function migrateLegacyDrugEntries(){
+ if(!legacyDrugMigration)legacyDrugMigration=rpc('drugdb:legacy',{items:load('rx-drugs',[])}).catch(error=>{legacyDrugMigration=null;throw error});
+ return legacyDrugMigration;
+}
+
+function show(title,...nodes){
+ const main=document.querySelector('main'),host=$('pageHost'),content=$('pageContent');
+ [records,head].forEach(section=>{if(section.parentElement===content)main.insertBefore(section,host)});
+ [...main.children].forEach(child=>{if(child!==$('letterhead')&&child!==host)child.hidden=true});
+ $('pageTitle').textContent=title;content.replaceChildren(...nodes);host.hidden=false;scrollTo(0,0);
+}
+function closePage(){
+ const main=document.querySelector('main'),host=$('pageHost');
+ [records,head].forEach(section=>{if(section.parentElement===$('pageContent'))main.insertBefore(section,host)});
+ $('pageContent').replaceChildren();host.hidden=true;records.hidden=true;head.hidden=true;
+ [...main.children].forEach(child=>{if(child!==host)child.hidden=false});
+ scrollTo(0,0);
+}
+$('pageBack').onclick=closePage;
+
+// editor
+[['B','bold'],['I','italic'],['U','underline'],['• তালিকা','insertUnorderedList'],['1. তালিকা','insertOrderedList'],['বামে','justifyLeft'],['মাঝে','justifyCenter'],['ডানে','justifyRight']]
+  .forEach(([t,c]) => $('tools').append(el('button', { textContent:t, onmousedown:e => { e.preventDefault(); document.execCommand(c); } })));
+$('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
+$('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
+
+// templates
+[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Inv']].forEach(([k,title]) => {
+  const pick = el('select', {}), key = 'rx-t-' + k;
+  const draw = () => pick.replaceChildren(new Option(title + ' template', ''), ...Object.keys(load(key, {})).map(n => new Option(n)));
+  const add = el('button', { textContent:'Add', title:'Save ' + title + ' template', onclick:() => {
+    const n = prompt('Template name'); if (!n) return;
+    const t = load(key, {});
+    t[n] = k === 'treat' ? { meds, advice:$('advice').value } : k === 'drug' ? meds.at(-1) : $(k).value;
+    if (t[n] && store(key, t)) draw();
+  }});
+  pick.onchange = () => {
+    const v = load(key, {})[pick.value]; if (!v) return;
+    if (k === 'treat') { meds.push(...v.meds); $('advice').value += v.advice; drawMeds(); }
+    else if (k === 'drug') { meds.push(v); drawMeds(); }
+    else $(k).value += ($(k).value ? '\n' : '') + v;
+    pick.value = '';
+  };
+  const row = el('div', { className:'row' }); pick.style.flex = 1; pick.style.width = 'auto';
+  row.append(pick, add); $('tpl').append(row); draw();
+});
+
+// calculators
+$('bmr').onclick = () => {
+  const w = +$('wt').value, h = (+$('ft').value*12 + +$('in').value)*2.54, a = parseFloat($('age').value), sex = $('sex').value;
+  $('calc2').textContent = w && h && a >= 18 && (sex === 'Male' || sex === 'Female')
+    ? 'BMR (Mifflin-St Jeor): ' + Math.round(10*w + 6.25*h - 5*a + (sex === 'Male' ? 5 : -161)) + ' kcal/দিন'
+    : 'ওজন, উচ্চতা, বয়স (১৮+) ও লিঙ্গ দিন';
+};
+['iu','zx','zm','zs'].forEach(f => $(f).oninput = () => {
+  const out = [];
+  if (+$('iu').value && +$('wt').value) out.push('মোট insulin: ' + ($('iu').value * $('wt').value).toFixed(1) + ' unit/দিন');
+  if ($('zx').value && $('zm').value && +$('zs').value) out.push('Z-score (আনুমানিক): ' + (($('zx').value - $('zm').value) / $('zs').value).toFixed(2));
+  $('calc2').textContent = out.join(' | ');
+});
+
+// Customizable Drug Database and template manager.
+
+async function openDrugDatabase(){
+ const status=el('p',{className:'subtle',textContent:'Connecting to local Drug Database…'});
+ const search=el('input',{placeholder:'Search brand, generic, strength, company or DAR'});
+ const system=el('select',{});[['allopathic','Allopathic (default)'],['all','All systems'],['ayurvedic','Ayurvedic'],['herbal','Herbal'],['homeopathic_and_biochemic','Homeopathic / Biochemic'],['unani','Unani']].forEach(([v,t])=>system.append(new Option(t,v)));
+ const importButton=el('button',{textContent:'Download / re-import medicine catalogue'});
+ const results=el('div',{className:'stack'}),personal=el('div',{className:'stack'});
+ const generic=el('input',{placeholder:'Generic name *'}),brand=el('input',{placeholder:'Brand name'}),strength=el('input',{placeholder:'Strength'}),form=el('input',{placeholder:'Dosage form'}),company=el('input',{placeholder:'Manufacturer'}),price=el('input',{placeholder:'Pack / price'}),source=el('input',{placeholder:'Notes / source checked'});
+ const add=el('button',{textContent:'Add personal medicine'});
+ const searchBox=el('div',{className:'stack'});
+ const datasetNote=el('p',{className:'subtle',textContent:'BDMedData / DGDA-derived snapshot: December 2025. The dataset contains 51,755 registered product records: 35,015 Allopathic, 8,263 Unani, 5,138 Ayurvedic, 2,481 Homeopathic / Biochemic and 858 Herbal. This is not a live update. Listed prices may be outdated; verify current price and registration before use. Human and veterinary products are labelled separately.'});
+ const sources=el('div',{className:'row'});
+ [['BDMedData source, methods and licence','https://ccds.ai/projects/BDMedData'],['Curex live brand directory (not imported)','https://curex.bd/brands'],['DGHS FHIR registered-drug terminology','https://fhir.dghs.gov.bd/core/0.4.7/ValueSet-dgda-registered-drugs.html']].forEach(([label,url])=>{const a=el('a',{textContent:label});a.href=url;a.target='_blank';a.rel='noopener noreferrer';sources.append(a)});
+ searchBox.append(el('h3',{textContent:'National registered medicine catalogue'}),status,importButton,datasetNote,sources,search,system,results);
+ const personalForm=el('div',{className:'stack'});personalForm.append(el('h3',{textContent:'Add personal medicine entry'}),generic,brand,strength,form,company,price,source,add);
+ const personalBox=el('div',{className:'stack'});personalBox.append(el('h3',{textContent:'My personal medicine entries'}),personal);
+ show('Drug Database',searchBox,personalForm,personalBox);
+ let info={count:0,personal:[]};
+ const useMedicine=m=>{$('drug').value=[m.brand||m.generic,m.strength].filter(Boolean).join(' ');$('dose').focus();closePage()};
+ const drawPersonal=()=>{
+  personal.replaceChildren();
+  if(!info.personal.length){personal.append(el('p',{className:'subtle',textContent:'No personal medicine entries added.'}));return}
+  info.personal.forEach(m=>{
+   const row=el('section',{className:'stack'});row.append(el('strong',{textContent:[m.generic,m.brand].filter(Boolean).join(' · ')}),el('p',{textContent:[m.strength,m.form,m.manufacturer,m.price].filter(Boolean).join(' · ')}));
+   const actions=el('div',{className:'row'});actions.append(el('button',{textContent:'Use',onclick:()=>useMedicine(m)}),el('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this personal medicine entry?'))return;await rpc('drugdb:delete',{id:m.id});info.personal=await rpc('drugdb:personal');drawPersonal()}}));row.append(actions);personal.append(row);
+  });
+ };
+ const drawResults=async()=>{
+  const q=search.value.trim();results.replaceChildren();
+  if(q.length<2){results.append(el('p',{className:'subtle',textContent:'Enter at least 2 characters to search.'}));return}
+  if(!info.count){results.append(el('p',{className:'subtle',textContent:'Download and import the catalogue first.'}));return}
+  try{
+   const found=await rpc('drugdb:search',{query:q,system:system.value});
+   if(!found.length){results.append(el('p',{className:'subtle',textContent:'No matching registered products found.'}));return}
+   results.append(el('p',{className:'subtle',textContent:'Showing '+found.length+' matching result(s), maximum 50.'}));
+   found.forEach(m=>{
+    const details=[m.generic,m.form,m.manufacturer,m.priceBDT?'Listed price: ৳'+m.priceBDT:'',m.useFor?'Use: '+m.useFor:'',m.dar?'DAR: '+m.dar:'',m.systemName!=='Allopathic'?m.systemName:''].filter(Boolean).join(' · ');
+    const row=el('section',{className:'stack'});row.append(el('strong',{textContent:(m.brand||m.generic||'Unnamed product')+(m.strength?' · '+m.strength:'')}),el('p',{textContent:details}),el('button',{textContent:'Add to prescription',onclick:()=>useMedicine(m)}));results.append(row);
+   });
+  }catch(error){results.append(el('p',{className:'subtle',textContent:'Search error: '+error.message}))}
+ };
+ try{
+  await migrateLegacyDrugEntries();
+  info=await rpc('drugdb:init');info.personal=info.personal||[];
+  status.textContent=info.count?info.count.toLocaleString()+' records imported · Snapshot '+(info.meta?.snapshotDate||'December 2025'):'No national catalogue imported yet. Download size is approximately 15 MB.';
+  drawPersonal();
+ }catch(error){status.textContent='Database connection error: '+error.message}
+ importButton.onclick=async()=>{importButton.disabled=true;importButton.textContent='Importing…';try{const result=await rpc('drugdb:import');info.count=result.count;info.meta=result.meta;status.textContent=result.status;drawResults()}catch(error){status.textContent='Import failed: '+error.message}finally{importButton.disabled=false;importButton.textContent='Download / re-import medicine catalogue'}};
+ let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(drawResults,220)};system.onchange=drawResults;
+ add.onclick=async()=>{try{await rpc('drugdb:save',{generic:generic.value,brand:brand.value,strength:strength.value,form:form.value,manufacturer:company.value,price:price.value,source:source.value});[generic,brand,strength,form,company,price,source].forEach(x=>x.value='');info.personal=await rpc('drugdb:personal');drawPersonal()}catch(error){alert(error.message)}};
+}
+function applyTemplate(type,value){
+ if(type==='drug'){meds.push(String(value));drawMeds();return}
+ if(type==='treat'){if(value&&typeof value==='object'){meds.push(...(value.meds||[]));$('advice').value+=value.advice?($('advice').value?'\n':'')+value.advice:'';drawMeds()}else $('advice').value+=($('advice').value?'\n':'')+String(value||'');return}
+ const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];if(field)$(field).value+=($(field).value?'\n':'')+String(value||'');
+}
+function openTemplateManager(){
+ const types=[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Inv']];
+ const type=el('select',{});types.forEach(([v,t])=>type.append(new Option(t,v)));
+ const name=el('input',{placeholder:'Template name'}),content=el('textarea',{placeholder:'Template content'}),save=el('button',{textContent:'Save template'}),status=el('p',{className:'subtle',textContent:'Create, edit, apply or delete saved templates.'}),list=el('div',{className:'stack'});
+ let editing=null;
+ const draw=()=>{
+  list.replaceChildren();const data=load('rx-t-'+type.value,{});
+  Object.entries(data).forEach(([templateName,value])=>{
+   const editText=type.value==='treat'&&value&&typeof value==='object'?String(value.advice||''):String(value??'');
+   const displayText=type.value==='treat'&&value&&typeof value==='object'?[...(value.meds||[]),value.advice||''].filter(Boolean).join('\n'):editText;
+   const row=el('section',{className:'stack'});row.append(el('strong',{textContent:templateName}),el('p',{textContent:displayText||'Saved treatment template'}));
+   const actions=el('div',{className:'row'});
+   actions.append(el('button',{textContent:'Use',onclick:()=>{applyTemplate(type.value,value);status.textContent='Template applied.'}}),el('button',{textContent:'Edit',onclick:()=>{editing=templateName;name.value=templateName;content.value=editText;save.textContent='Update template'}}),el('button',{textContent:'Delete',onclick:()=>{if(!confirm('Delete this template?'))return;const next=load('rx-t-'+type.value,{});delete next[templateName];store('rx-t-'+type.value,next);draw()}}));
+   row.append(actions);list.append(row);
+  });
+  if(!list.children.length)list.append(el('p',{className:'subtle',textContent:'No templates saved in this category yet.'}));
+ };
+ type.onchange=()=>{editing=null;name.value='';content.value='';save.textContent='Save template';draw()};
+ save.onclick=()=>{const n=name.value.trim(),v=content.value.trim();if(!n||!v){status.textContent='Enter a template name and content.';return}const data=load('rx-t-'+type.value,{});const previous=editing?data[editing]:null;if(editing&&editing!==n)delete data[editing];data[n]=type.value==='treat'?{meds:previous?.meds||[],advice:v}:v;if(store('rx-t-'+type.value,data)){editing=null;name.value='';content.value='';save.textContent='Save template';status.textContent='Template saved.';draw()}};
+ const form=el('div',{className:'stack'});form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,save,status);
+ show('Templates',form,list);draw();
+}
+
+// menu
+const records = $('records').closest('section'), head = $('head').closest('section');
+records.hidden = head.hidden = true;
+const pages = {
+  'Prescription': () => closePage(),
+  'All Prescriptions': () => { records.hidden = false; drawRecords(); show('All Prescriptions', records); },
+  'Drug Database': openDrugDatabase,
+  'Templates': openTemplateManager,
+  'Appointments': () => {
+    const t = el('textarea', { value:load('rx-appt', ''), placeholder:'তারিখ, সময়, নাম, মোবাইল' });
+    t.oninput = () => store('rx-appt', t.value); show('Appointments', t);
+  },
+  'Payments': () => {
+    const all = load('rx-records', []), sum = r => r.reduce((n,x) => n + (+x.fee || 0), 0);
+    show('Payments', el('p', { textContent:`আজ: ${sum(all.filter(r => r.date === today()))} টাকা | মোট: ${sum(all)} টাকা` }));
+  },
+  'Edit Header': () => { head.hidden = false; show('Edit Header', head); },
+  'Page Setup': () => {
+    const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
+    const m = el('input', { type:'number', value:10 });
+    show('Page Setup (Margin mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); closePage(); } }));
+  },
+  'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
+};
+Object.entries(pages).forEach(([t,f]) => $('menu').append(el('button', { textContent:t, onclick:f })));
+$('view').onclick = () => {
+  const copy = document.querySelector('main').cloneNode(true);
+  copy.querySelector('#pageHost')?.remove();
+  const src = document.querySelectorAll('main input,main textarea,main select');
+  copy.querySelectorAll('input,textarea,select').forEach((f,i) => f.value = src[i].value);
+  copy.querySelectorAll('.noprint,button').forEach(n => n.remove());
+  copy.querySelectorAll('input,textarea,select').forEach(f => { if (!f.value) f.closest('label')?.remove(); });
+  copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  copy.querySelectorAll('[contenteditable]').forEach(n => n.contentEditable = false);
+  show('প্রিভিউ', ...copy.children);
+};
+fresh();
+</script>
+<script>
+function applyDeskTheme(){document.documentElement.dataset.theme=localStorage.getItem("pms-theme")==="light"?"light":"dark"}
+applyDeskTheme();
+window.addEventListener("storage",event=>{if(event.key==="pms-theme")applyDeskTheme()});
+</script>
+</body>
+</html>).test(v)).map(v=>Number(v.slice(-3)));
+  const serial=Math.max(rows.length,0,...suffixes)+1;
+  if(serial>999)throw new Error('This date already has 999 prescriptions.');
+  return prefix+String(serial).padStart(3,'0');
+}
 function fresh() {
-  fill({ date: today(), reg: String(Date.now()).slice(-6), visit: 1, last: 0 });
+  const date=today();
+  fill({ date, reg: registrationFor(date), visit: 1, last: 0 });
 }
 function drawRecords() {
   const q = $('search').value.toLowerCase();
   const rows = load('rx-records', []).filter(r => (r.name + ' ' + r.mobile).toLowerCase().includes(q));
   $('records').replaceChildren(...rows.map(r =>
-    item(`${r.name} · ${r.date} · ${r.dx}`, 'খুলুন', () => { fill(r); dlg.close(); scrollTo(0, 0); })));
+    item(`${r.name} · ${r.date} · ${r.dx}`, 'খুলুন', () => { fill(r); closePage(); scrollTo(0, 0); })));
 }
 $('add').onclick = () => {
   const name = $('drug').value.trim();
@@ -267,7 +525,7 @@ $('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertTex
 $('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
 
 // templates
-[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Investigations']].forEach(([k,title]) => {
+[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Inv']].forEach(([k,title]) => {
   const pick = el('select', {}), key = 'rx-t-' + k;
   const draw = () => pick.replaceChildren(new Option(title + ' template', ''), ...Object.keys(load(key, {})).map(n => new Option(n)));
   const add = el('button', { textContent:'Add', title:'Save ' + title + ' template', onclick:() => {
@@ -337,7 +595,7 @@ async function openDrugDatabase(){
  const personalBox=el('div',{className:'stack'});personalBox.append(el('h3',{textContent:'My personal medicine entries'}),personal);
  show('Drug Database',searchBox,personalForm,personalBox);
  let info={count:0,personal:[]};
- const useMedicine=m=>{$('drug').value=[m.brand||m.generic,m.strength].filter(Boolean).join(' ');$('dose').focus();dlg.close()};
+ const useMedicine=m=>{$('drug').value=[m.brand||m.generic,m.strength].filter(Boolean).join(' ');$('dose').focus();closePage()};
  const drawPersonal=()=>{
   personal.replaceChildren();
   if(!info.personal.length){personal.append(el('p',{className:'subtle',textContent:'No personal medicine entries added.'}));return}
@@ -376,7 +634,7 @@ function applyTemplate(type,value){
  const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];if(field)$(field).value+=($(field).value?'\n':'')+String(value||'');
 }
 function openTemplateManager(){
- const types=[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Investigations']];
+ const types=[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Inv']];
  const type=el('select',{});types.forEach(([v,t])=>type.append(new Option(t,v)));
  const name=el('input',{placeholder:'Template name'}),content=el('textarea',{placeholder:'Template content'}),save=el('button',{textContent:'Save template'}),status=el('p',{className:'subtle',textContent:'Create, edit, apply or delete saved templates.'}),list=el('div',{className:'stack'});
  let editing=null;
@@ -418,7 +676,7 @@ const pages = {
   'Page Setup': () => {
     const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
     const m = el('input', { type:'number', value:10 });
-    show('Page Setup (Margin mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); dlg.close(); } }));
+    show('Page Setup (Margin mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); closePage(); } }));
   },
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
