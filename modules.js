@@ -80,7 +80,9 @@ async function renderAppointments(){
  const s=setupSection("appointments","Appointments & Serial Queue","Daily chamber appointments, serial numbers and patient arrival workflow");
  const patients=await getAll("patients");
  const profile=await getMeta("practiceProfile");
- const chamberDefault=profile?.chamber||"Main Chamber";
+ const chamberData=await getMeta("chamberProfiles");
+ const chamberProfiles=Array.isArray(chamberData?.profiles)?chamberData.profiles:[];
+ const chamberDefault=chamberProfiles.find(x=>x.isDefault)?.name||profile?.chamber||"Main Chamber";
  const formCard=panel("Book a patient serial","Choose a registered patient and date. Serial is assigned automatically for each chamber and date.");
  const form=node("form");const grid=node("div","clinical-grid");
  const searchWrap=node("div","field full");searchWrap.append(node("label","","Find patient by name, mobile, registration number or ID"));
@@ -89,7 +91,7 @@ async function renderAppointments(){
  const patientField=node("div","field");patientField.append(node("label","","Patient *"),patientSelect);grid.append(patientField);
  const dateField=field("Appointment date *","aDate","date");grid.append(dateField);
  const timeField=field("Preferred time","aTime","time");grid.append(timeField);
- const chamberField=field("Chamber / location","aChamber");grid.append(chamberField);
+ const chamberField=field("Chamber / location","aChamber");const chamberInput=chamberField.querySelector("input");const chamberList=node("datalist");chamberList.id="chamberChoices";chamberProfiles.forEach(p=>{const option=node("option");option.value=p.name;chamberList.append(option)});chamberInput.setAttribute("list","chamberChoices");chamberField.append(chamberList);grid.append(chamberField);
  const typeField=selectField("Visit type","aVisitType",[["new","New consultation"],["followup","Follow-up"],["report","Report review"],["procedure","Procedure / other"]]);grid.append(typeField);
  const reasonField=field("Department / reason","aReason","text","e.g. Paediatrics, fever, review");grid.append(reasonField);
  const statusField=selectField("Initial status","aStatus",[["scheduled","Scheduled"],["arrived","Arrived"]]);grid.append(statusField);
@@ -160,6 +162,10 @@ function prescriptionItemRow(onRemove){
 async function renderPrescriptions(){
  const s=setupSection("prescriptions","Prescription & Clinical Note","Patient-first, template-based prescription workspace");
  const practice=await getMeta("practiceProfile");
+ const chamberData=await getMeta("chamberProfiles");
+ const chamberProfiles=Array.isArray(chamberData?.profiles)?chamberData.profiles:[];
+ const defaultChamber=chamberProfiles.find(x=>x.isDefault)||null;
+ const padProfiles=chamberProfiles.length?chamberProfiles:[{id:"primary",name:practice?.chamber||"Primary chamber",address:practice?.address||"",phone:practice?.phone||"",padHeader:practice?.padHeader||"",footer:practice?.footer||""}];
  const c=panel("New prescription","Select a patient, review their history, then document your clinical decision");c.classList.add("rx-workspace");
  const lookup=node("div","field");lookup.classList.add("rx-patient-lookup");lookup.append(node("label","","Find patient by name, mobile, address, registration number or patient ID"));
  const search=node("input","search");search.placeholder="Type patient name, phone or ID";lookup.append(search);
@@ -186,7 +192,8 @@ async function renderPrescriptions(){
  const investigations=addField("Investigations","rxInvestigations","textarea","Tests advised / results reviewed");
  const advice=addField("Advice / non-drug management","rxAdvice","textarea","Diet, fluids, rest, precautions, counselling");
  const followup=addField("Follow-up / safety net","rxFollowup","textarea","Review date and return precautions");
- const printHeader=addField("Chamber / pad header","rxHeader","text","Clinic / chamber name and address (optional)");printHeader.value=practice?.padHeader||[practice?.chamber,practice?.address,practice?.phone].filter(Boolean).join(" · ")||"";
+ const padProfileWrap=selectField("Chamber / prescription pad","rxPadProfile",padProfiles.map(p=>[p.id,p.name]));g.append(padProfileWrap);const padProfileSelect=padProfileWrap.querySelector("select");padProfileSelect.value=(defaultChamber?.id||padProfiles[0].id);
+ const printHeader=addField("Chamber / pad header","rxHeader","text","Clinic / chamber name and address (optional)");let activePadFooter=defaultChamber?.footer??practice?.footer??"";const applyPadProfile=()=>{const p=padProfiles.find(x=>String(x.id)===padProfileSelect.value)||padProfiles[0];printHeader.value=p.padHeader||[p.name,p.address,p.phone].filter(Boolean).join(" · ");activePadFooter=p.footer||practice?.footer||""};applyPadProfile();padProfileSelect.addEventListener("change",applyPadProfile);
  const printMode=selectField("Print layout","rxPrintMode",[["header","Use custom pad header"],["blank","Print on blank paper (no header)"]]);g.append(printMode);
  const paperSize=selectField("Paper size","rxPaperSize",[["A4","A4"],["A5","A5"],["Letter","Letter"]]);g.append(paperSize);
  const diagnosisSuggestions=node("div","");diagnosisSuggestions.style.gridColumn="1 / -1";g.append(diagnosisSuggestions);getAll("clinicalRecords").then(async records=>{const prescriptions=await getAll("prescriptions");const values=[...records.map(x=>x.finalDiagnosis||x.provisional),...prescriptions.map(x=>x.diagnosis)].map(x=>String(x||"").trim()).filter(Boolean);const unique=[...new Set(values)].slice(0,12);if(unique.length){diagnosisSuggestions.append(node("div","subtle","Previous diagnosis suggestions"));unique.forEach(value=>{const b=btn(value,"small-btn",()=>{diagnosis.value=value});b.style.margin="4px 5px 0 0";diagnosisSuggestions.append(b)})}}).catch(()=>{});
@@ -218,7 +225,7 @@ async function renderPrescriptions(){
   e.preventDefault();const patientId=Number(patientSelect.value);if(!patientId){msg(c,"Select a patient first.");return}
   const items=itemForms.map(w=>w._read()).filter(x=>Object.values(x).some(Boolean));
   if(!items.length&&!advice.value.trim()){msg(c,"Add a medicine order or enter a non-drug advice / management plan.");return}
-  const selectedPatient=patients.find(p=>Number(p.id)===patientId);const record={patientId,visitNo:currentVisitNo||1,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:practice?.footer||"",paperSize:paperSize.querySelector("select").value,printHeaderEnabled:printMode.querySelector("select").value==="header",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,items,createdAt:new Date().toISOString()};
+  const selectedPatient=patients.find(p=>Number(p.id)===patientId);const record={patientId,visitNo:currentVisitNo||1,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperSize.querySelector("select").value,printHeaderEnabled:printMode.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,items,createdAt:new Date().toISOString()};
   try{await save("prescriptions",record);await renderAll()}catch(error){msg(c,"Could not save prescription: "+error.message)}
  });
  const list=panel("Prescription history","Saved prescriptions · newest first");const saved=(await getAll("prescriptions")).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));const names=new Map(patients.map(p=>[String(p.id),p.name]));
@@ -341,6 +348,28 @@ async function restoreEncryptedBackup(file,pass){
  await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
  await renderAll();if(typeof refresh==="function")refresh();return true;
 }
+
+async function renderChamberProfiles(){
+ const section=$("settings");if(!section||section.querySelector("#chamberProfilesPanel"))return;
+ const c=panel("Chambers & prescription pads","Create multiple chamber profiles. Choose the appropriate chamber while booking a serial or preparing a prescription.");c.id="chamberProfilesPanel";
+ const form=node("form");const grid=node("div","clinical-grid");
+ const defs=[["Chamber / clinic name *","cpName"],["Address","cpAddress"],["Contact number","cpPhone"],["Prescription pad header","cpHeader"],["Prescription footer / note","cpFooter"]];
+ defs.forEach(([label,id])=>grid.append(field(label,id,id==="cpFooter"?"textarea":"text")));
+ const defaultWrap=node("div","field");const defaultLabel=node("label","","Make this the default chamber");const defaultCheck=node("input");defaultCheck.type="checkbox";defaultCheck.id="cpDefault";defaultWrap.append(defaultLabel,defaultCheck);grid.append(defaultWrap);
+ form.append(grid);const actions=node("div","form-actions");const saveBtn=node("button","primary","Save chamber profile");saveBtn.type="submit";actions.append(saveBtn);const clearBtn=btn("Clear form","secondary",()=>{form.reset();form.dataset.editId=""});actions.append(clearBtn);form.append(actions);
+ const status=node("div","notice","Chamber profiles are saved locally and included in encrypted backups.");form.append(status);c.append(form);
+ const list=node("div","");c.append(list);section.append(c);
+ let profiles=[];
+ const load=async()=>{const data=await getMeta("chamberProfiles");profiles=Array.isArray(data?.profiles)?data.profiles:[];list.replaceChildren();if(!profiles.length){list.append(node("div","empty","No additional chamber profiles yet. Your primary chamber profile remains available."));return}
+ profiles.forEach(p=>{const actions=[btn("Edit","small-btn",()=>{form.dataset.editId=p.id;$("cpName").value=p.name||"";$("cpAddress").value=p.address||"";$("cpPhone").value=p.phone||"";$("cpHeader").value=p.padHeader||"";$("cpFooter").value=p.footer||"";$("cpDefault").checked=!!p.isDefault;saveBtn.textContent="Update chamber profile"})];
+ if(profiles.length>1)actions.push(btn("Delete","small-btn danger-btn",async()=>{if(!confirm("Delete this chamber profile? Existing appointments and saved prescriptions will remain unchanged."))return;profiles=profiles.filter(x=>x.id!==p.id);if(!profiles.some(x=>x.isDefault)&&profiles.length)profiles[0].isDefault=true;await setMeta({key:"chamberProfiles",profiles,updatedAt:new Date().toISOString()});await load()}));
+ list.append(cardRow((p.name||"Unnamed chamber")+(p.isDefault?" · Default":""),[p.address,p.phone,p.padHeader].filter(Boolean).join(" · "),actions));
+ });
+ };
+ form.addEventListener("submit",async e=>{e.preventDefault();const name=$("cpName").value.trim();if(!name){status.textContent="Enter a chamber name.";return}const editId=form.dataset.editId||"";const id=editId||("ch-"+Date.now().toString(36));const item={id,name,address:$("cpAddress").value.trim(),phone:$("cpPhone").value.trim(),padHeader:$("cpHeader").value.trim(),footer:$("cpFooter").value.trim(),isDefault:$("cpDefault").checked||profiles.length===0};profiles=profiles.filter(x=>x.id!==id).map(x=>item.isDefault?{...x,isDefault:false}:x);profiles.push(item);if(!profiles.some(x=>x.isDefault))profiles[0].isDefault=true;try{await setMeta({key:"chamberProfiles",profiles,updatedAt:new Date().toISOString()});form.reset();form.dataset.editId="";saveBtn.textContent="Save chamber profile";status.textContent="Chamber profile saved.";await load()}catch(error){status.textContent="Could not save chamber: "+error.message}});
+ await load();
+}
+
 function renderPracticeSettings(){
  const section=$("settings");if(!section||section.querySelector("#practiceProfilePanel"))return;
  const c=panel("Doctor & chamber profile","Your details are reused automatically on new prescription pads and appointment serials");c.id="practiceProfilePanel";
@@ -381,7 +410,7 @@ function boot(){
  };
  req.onsuccess=async()=>{
   db=req.result;db.onversionchange=()=>db.close();ready=true;
-  try{renderPracticeSettings();renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
+  try{renderPracticeSettings();renderChamberProfiles();renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
   catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}
  };
  req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"};
