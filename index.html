@@ -313,7 +313,7 @@
   <div class="side-note"><span class="status-dot"></span>Local database ready<br>Records stay on this device.</div>
 </aside>
 <main class="main">
-  <header class="topbar"><div style="display:flex;align-items:center;gap:10px"><button class="mobile-menu" id="menuBtn" aria-label="Open menu">☰</button><div><div class="eyebrow">SHIFA · MEDICAL PRACTICE</div><h1 id="pageTitle">Dashboard</h1></div></div><div class="top-actions"><button class="theme-btn" id="themeBtn">☀ Light mode</button><div class="doctor-pill"><div class="avatar">Dr</div>Doctor Workspace</div></div></header>
+  <header class="topbar"><div style="display:flex;align-items:center;gap:10px"><button class="mobile-menu" id="menuBtn" aria-label="Open menu">☰</button><div><div class="eyebrow">SHIFA · MEDICAL PRACTICE</div><h1 id="pageTitle">Dashboard</h1></div></div><div class="top-actions"></div></header>
   <section class="section active" id="dashboard">
     <div class="welcome"><h2>Welcome to Shifa</h2><p>Your clinical workspace at a glance. Manage your patients and daily workflow.</p></div>
     <div class="stats">
@@ -419,14 +419,14 @@ async function initializeLocalLock(){
     console.error(err);
   }
 }
-function applyTheme(theme){document.documentElement.dataset.theme=theme;document.getElementById("themeBtn").textContent=theme==="dark"?"☀ Light mode":"☾ Dark mode";try{localStorage.setItem("pms-theme",theme)}catch(e){}}
+function applyTheme(theme){document.documentElement.dataset.theme=theme;try{localStorage.setItem("pms-theme",theme)}catch(e){}}
 let savedTheme="dark";try{savedTheme=localStorage.getItem("pms-theme")||"dark"}catch(e){}applyTheme(savedTheme);
 function showSection(id){if(id==="add")id="add";sections.forEach(s=>{const el=document.getElementById(s);if(el)el.classList.toggle("active",s===id)});document.querySelectorAll("[data-section]").forEach(b=>b.classList.toggle("active",b.dataset.section===id));document.getElementById("pageTitle").textContent=titles[id]||"Dashboard";document.getElementById("sidebar").classList.remove("open");if(id!=="add")refresh();window.scrollTo(0,0)}
 document.querySelectorAll("[data-section]").forEach(b=>b.addEventListener("click",()=>showSection(b.dataset.section)));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showSection(b.dataset.go)));
 document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
 function toggleTheme(){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark")}
-document.getElementById("themeBtn").addEventListener("click",toggleTheme);document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
+document.getElementById("settingsTheme").addEventListener("click",toggleTheme);
 let editingPatientId=null;let editingCreatedAt=null;let selectedPatientId=null;
 const request=indexedDB.open("PersonalMedicalSuite",8);
 request.onupgradeneeded=event=>{
@@ -472,6 +472,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>registration.update()).catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=54"></script>
+<script src="./modules.js?v=55"></script>
 </body>
 </html>
