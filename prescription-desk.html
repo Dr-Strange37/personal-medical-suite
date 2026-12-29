@@ -257,6 +257,11 @@ function rpc(action,payload={}){
   rpcPending.set(id,{resolve,reject,timer});parent.postMessage({id,action,payload},location.origin);
  });
 }
+let legacyDrugMigration;
+function migrateLegacyDrugEntries(){
+ if(!legacyDrugMigration)legacyDrugMigration=rpc('drugdb:legacy',{items:load('rx-drugs',[])}).catch(error=>{legacyDrugMigration=null;throw error});
+ return legacyDrugMigration;
+}
 
 const show = (title, ...nodes) => { [$('records'), $('head')].forEach(n => { const box = n?.closest('section'); if (box && $('db').contains(box)) { box.hidden = true; document.querySelector('main').append(box); } }); $('dt').textContent = title; $('db').replaceChildren(...nodes); $('dlg').showModal(); };
 
@@ -294,6 +299,7 @@ const filter = async () => {
  const found=$('found');found.replaceChildren();
  if(!query){found.append(el('span',{textContent:'Search by company, generic or brand.'}));return}
  try{
+  await migrateLegacyDrugEntries();
   const [catalogue,personal]=await Promise.all([rpc('drugdb:search',{query,system:'all'}),rpc('drugdb:personal')]);
   const matches=catalogue.filter(m=>(!values[0]||String(m.manufacturer||'').toLowerCase().includes(values[0]))&&(!values[1]||String(m.generic||'').toLowerCase().includes(values[1]))&&(!values[2]||String(m.brand||'').toLowerCase().includes(values[2])));
   const local=personal.filter(m=>(!values[0]||String(m.manufacturer||'').toLowerCase().includes(values[0]))&&(!values[1]||String(m.generic||'').toLowerCase().includes(values[1]))&&(!values[2]||String(m.brand||'').toLowerCase().includes(values[2])));
@@ -360,7 +366,7 @@ async function openDrugDatabase(){
   }catch(error){results.append(el('p',{className:'subtle',textContent:'Search error: '+error.message}))}
  };
  try{
-  await rpc('drugdb:legacy',{items:load('rx-drugs',[])});
+  await migrateLegacyDrugEntries();
   info=await rpc('drugdb:init');info.personal=info.personal||[];
   status.textContent=info.count?info.count.toLocaleString()+' records imported · Snapshot '+(info.meta?.snapshotDate||'December 2025'):'No national catalogue imported yet. Download size is approximately 15 MB.';
   drawPersonal();
