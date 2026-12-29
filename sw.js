@@ -1,9 +1,10 @@
-const CACHE_NAME = "medical-suite-v8";
+const CACHE_NAME = "medical-suite-v9";
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./sw.js"
+  "./sw.js",
+  "./modules.js"
 ];
 
 self.addEventListener("install", event => {
