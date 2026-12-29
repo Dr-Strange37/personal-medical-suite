@@ -76,7 +76,7 @@
   <section class="section" id="investigations"></section>
   <section class="section" id="reports"></section>
   <section class="section" id="followups"></section>
-  <section class="section" id="settings"><div class="card"><div class="card-head"><h3>Appearance</h3><span class="subtle">Saved on this device</span></div><p class="subtle">Choose your preferred interface theme.</p><button class="secondary" id="settingsTheme">Switch theme</button><p class="notice">Dark mode is the default. Theme preference is stored locally in this browser.</p></div><div class="card" style="margin-top:14px"><h3>Data & privacy</h3><p class="subtle">Patient records are currently stored in this device's browser database. Encryption, login protection and backup/restore have not been implemented. Do not enter real patient information yet.</p></div></section>
+  <section class="section" id="settings"><div class="card"><div class="card-head"><h3>Appearance</h3><span class="subtle">Saved on this device</span></div><p class="subtle">Choose your preferred interface theme.</p><button class="secondary" id="settingsTheme">Switch theme</button><p class="notice">Dark mode is the default. Theme preference is stored locally in this browser.</p></div><div class="card" style="margin-top:14px"><h3>Data & privacy</h3><p class="subtle">Patient records and attached reports are stored in this device's browser database. Encrypted backup/restore is available, but live database encryption and multi-user authentication are not implemented. Do not enter real patient information yet.</p></div></section>
 </main>
 </div>
 
@@ -86,14 +86,14 @@
   <div class="security-panel">
     <div class="security-brand"><div class="brand-mark">+</div><div><strong>Personal Medical Suite</strong><div class="subtle">LOCAL ACCESS CONTROL</div></div></div>
     <h2 id="securityTitle">Secure your workspace</h2>
-    <p id="securityDescription">Create a strong passphrase to protect access to this app on this device. Use at least 10 characters.</p>
+    <p id="securityDescription">Create a one-time setup passphrase marker on this device. It will not be requested again. Use at least 10 characters.</p>
     <form id="securityForm">
       <input id="securityPass" type="password" autocomplete="new-password" minlength="10" placeholder="Passphrase (10+ characters)" required>
       <input id="securityConfirm" type="password" autocomplete="new-password" minlength="10" placeholder="Confirm passphrase" required>
       <button class="primary" type="submit" id="securitySubmit">Create passphrase</button>
     </form>
     <p class="security-error" id="securityError" role="alert"></p>
-    <p class="security-warning">Important: this first step adds a local app lock. It does not encrypt existing patient records. Do not enter real patient information until data encryption and encrypted backup are implemented and tested.</p>
+    <p class="security-warning">Important: this one-time setup marker does not encrypt or protect stored patient records. The encrypted backup feature protects backup files only. Do not enter real patient information until live database encryption and recovery are implemented and tested.</p>
   </div>
 </div>
 
