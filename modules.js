@@ -1,7 +1,8 @@
 (()=>{
 "use strict";
 const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
-let ready=false, activePatient=null;
+let ready=false, activePatient=null, signalDbReady;
+const dbReady=new Promise(resolve=>{signalDbReady=resolve});
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toISOString().slice(0,10);
 const esc=s=>String(s??"");
@@ -307,6 +308,7 @@ function renderBackupSettings(){
   const message=event.data||{},id=message.id,action=message.action,payload=message.payload||{};
   if(!id||typeof action!=="string"||!action.startsWith("drugdb:"))return;
   try{
+   if(!ready){const opened=await dbReady;if(!opened||!db)throw Error("The local medicine database is not ready yet. Please retry.");}
    let result;
    if(action==="drugdb:init")result={count:await countStore("medicineCatalogue"),meta:await getMeta("medicineCatalogueImport"),personal:await getAll("medicines")};
    else if(action==="drugdb:search")result=await findCatalogue(payload.query,payload.system||"all",50);
@@ -355,11 +357,11 @@ function boot(){
   if(!d.objectStoreNames.contains("appMeta"))d.createObjectStore("appMeta",{keyPath:"key"});
  };
  req.onsuccess=async()=>{
-  db=req.result;db.onversionchange=()=>db.close();ready=true;
+  db=req.result;db.onversionchange=()=>db.close();ready=true;signalDbReady(true);
   try{renderPracticeSettings();renderChamberProfiles();renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
   catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}
  };
- req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"};
+ req.onerror=()=>{signalDbReady(false);const status=$("status");if(status)status.textContent="Database error"};
 }
 window.addEventListener("load",boot);
 })();
