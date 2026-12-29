@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v44")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v45")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -223,7 +223,7 @@ async function renderPrescriptions(){
  addContext("Past medical history","pastHistory","Diabetes, hypertension, asthma, etc.","textarea");
  const historyChecklist=node("div","rx-history-checklist");historyChecklist.style.gridColumn="1 / -1";historyChecklist.append(node("strong","","Relevant past history"));
  const historyOptions=["HTN","DM","Asthma","COPD","IHD","CKD","CLD","CVD / Stroke","Smoking","Tobacco chewing","Malignancy","Psychiatric disorder","Allergy","Drug abuse","Depression"];
- historyOptions.forEach(term=>{const lab=node("label","rx-history-option");const cb=node("input");cb.type="checkbox";cb.addEventListener("change",()=>{const lines=contextFields.pastHistory.value.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean);const next=cb.checked?[...lines.filter(x=>x!==term),term]:lines.filter(x=>x!==term);contextFields.pastHistory.value=next.join(", ");contextFields.pastHistory.dispatchEvent(new Event("input",{bubbles:true}))});lab.append(cb,node("span","",term));historyChecklist.append(lab)});contextGrid.append(historyChecklist);
+ historyOptions.forEach(term=>{const lab=node("label","rx-history-option");const cb=node("input");cb.type="checkbox";cb.addEventListener("change",()=>{const lines=contextFields.pastHistory.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);const next=cb.checked?[...lines.filter(x=>x!==term),term]:lines.filter(x=>x!==term);contextFields.pastHistory.value=next.join(", ");contextFields.pastHistory.dispatchEvent(new Event("input",{bubbles:true}))});lab.append(cb,node("span","",term));historyChecklist.append(lab)});contextGrid.append(historyChecklist);
  addContext("Past surgical history","surgicalHistory","Previous operations and dates","textarea");
  addContext("Current / previous drug history","drugHistory","Current medicines and recent medication","textarea");
  const drugHistorySearchWrap=field("Add from local medicine catalogue","rxDrugHistorySearch","text","Search brand or generic name");contextGrid.append(drugHistorySearchWrap);
