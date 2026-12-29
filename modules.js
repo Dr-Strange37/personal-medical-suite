@@ -259,10 +259,11 @@ async function renderPrescriptions(){
  };
  addItem();const addMedicine=btn("＋ Add another medicine","secondary",()=>{addItem();saveStatus.textContent="Unsaved changes"});medicineCard.classList.add("rx-medicine-card");medicineCard.append(itemsBox,addMedicine);editor.append(medicineCard);
  const actionBar=node("div","form-actions rx-main-actions");
+ const previewBtn=btn("Preview","secondary",previewCurrent);
  const saveBtn=node("button","primary","Save prescription");saveBtn.type="button";
  const savePrintBtn=btn("Save & print","secondary",()=>saveCurrent(true));
  const resetBtn=btn("New / clear editor","secondary",()=>{if(!confirm("Clear the current editor and start a new prescription? Unsaved changes will be lost."))return;resetEditor()});
- actionBar.append(saveBtn,savePrintBtn,resetBtn);editor.append(actionBar);
+ actionBar.append(previewBtn,saveBtn,savePrintBtn,resetBtn);editor.append(actionBar);
  const diagnosisSuggestions=panel("Previous diagnosis suggestions","Suggestions from this device's saved records only.");
  const suggestionBox=node("div","");diagnosisSuggestions.append(suggestionBox);
  const clinicalRecords=await getAll("clinicalRecords");
@@ -307,6 +308,13 @@ async function renderPrescriptions(){
   patientSummary.textContent=[rx.patientSnapshot?.name||names.get(String(rx.patientId))||"Patient","Patient ID: "+rx.patientId,rx.patientSnapshot?.regNo||"",rx.patientSnapshot?.age?rx.patientSnapshot.age+" years":"",rx.patientSnapshot?.gender||"",rx.patientSnapshot?.phone||"",rx.patientSnapshot?.address||"",rx.visitNo?"Visit No. "+rx.visitNo:""].filter(Boolean).join(" · ");
   history.replaceChildren();history.append(node("span","subtle","Editing the saved prescription. Existing patient and clinical records are unchanged."));
   editor.scrollIntoView({behavior:"smooth",block:"start"});
+ }
+ function previewCurrent(){
+  const patientId=Number(patientSelect.value);if(!patientId){msg(editor,"Select a patient before previewing.");return}
+  const selectedPatient=patients.find(p=>Number(p.id)===patientId);
+  const items=itemForms.map(w=>w._read()).filter(x=>Object.values(x).some(Boolean));
+  const previewRecord={patientId,visitNo:currentVisitNo||1,date:date.value||today(),template:templateWrap.querySelector("select").value,language:languageWrap.querySelector("select").value,doctor:doctor.value,header:printHeader.value,footer:activePadFooter,paperSize:paperWrap.querySelector("select").value,printHeaderEnabled:printModeWrap.querySelector("select").value==="header",chamberProfileId:padProfileSelect.value,chamberName:(padProfiles.find(x=>String(x.id)===padProfileSelect.value)||{}).name||"",patientSnapshot:{name:selectedPatient?.name||"",age:selectedPatient?.age||"",gender:selectedPatient?.gender||"",phone:selectedPatient?.phone||"",address:selectedPatient?.address||"",regNo:selectedPatient?.regNo||"",patientId},complaints:complaint.value,examination:examination.value,diagnosis:diagnosis.value,investigations:investigations.value,advice:advice.value,followup:followup.value,...Object.fromEntries(Object.entries(contextFields).map(([key,el])=>[key,el.value.trim()])),items};
+  printPrescription(previewRecord,selectedPatient||previewRecord.patientSnapshot);
  }
  async function saveCurrent(andPrint=false){
   const patientId=Number(patientSelect.value);if(!patientId){msg(editor,"Select a patient before saving.");return}
