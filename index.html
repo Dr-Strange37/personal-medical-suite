@@ -226,82 +226,66 @@
 @media(max-width:900px){.rx-prescription-editor{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"head" "toolbar" "lookup" "summary" "history" "clinical" "context" "calculator" "medicine" "rich" "pad" "templates" "diagnosis" "actions"!important}.rx-prescription-editor>.rx-main-actions{grid-column:1!important}}
 @media(max-width:620px){.rx-prescription-editor .rx-context-grid,.rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-page-layout-grid,.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:1fr!important}.rx-prescription-editor .rx-rich-editor{min-height:300px!important}}
 
-/* Responsive correction: keep the prescription workstation columns proportional */
-.rx-prescription-editor>*{min-width:0}
-@media(min-width:1201px){
- .rx-prescription-editor{grid-template-columns:minmax(0,.98fr) minmax(0,1.45fr) minmax(0,.9fr)!important}
- .rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-}
-@media(min-width:901px) and (max-width:1200px){
- .rx-prescription-editor{grid-template-columns:minmax(0,.95fr) minmax(0,1.35fr)!important;grid-template-areas:
- "head head" "toolbar toolbar" "lookup lookup" "summary summary"
- "history medicine" "clinical medicine" "context rich"
- "calculator pad" "templates diagnosis" "actions actions"!important}
- .rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
- .rx-prescription-editor .rx-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
- .rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-}
-@media(max-width:900px){
- .rx-prescription-editor{grid-template-columns:minmax(0,1fr)!important}
- .rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-}
-@media(max-width:620px){
- .rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-context-grid,.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:minmax(0,1fr)!important}
-}
 
-
-/* Reference prescription desk layout — scoped to the prescription editor only */
+/* Prescription layout mapped to the actual Shifa editor cards */
 .rx-prescription-editor{
  display:grid!important;
  grid-template-columns:minmax(0,27fr) minmax(0,50fr) minmax(0,23fr)!important;
  grid-template-areas:
-  "head head head"
   "toolbar toolbar toolbar"
   "lookup lookup lookup"
   "summary summary summary"
   "history history history"
   "clinical rx templates"
-  "context rx calc"
   "context rich calc"
-  "context pad diagnosis"
+  "context rich pad"
+  "diagnosis diagnosis diagnosis"
   "actions actions actions"!important;
- gap:12px!important;
  align-items:start!important;
+ gap:12px!important;
+ min-width:0!important;
 }
-.rx-prescription-editor>*{min-width:0;max-width:100%}
-.rx-prescription-editor>.card-head{grid-area:head!important}
+.rx-prescription-editor>*{min-width:0!important;max-width:100%!important}
 .rx-prescription-editor>.rx-editor-toolbar{grid-area:toolbar!important}
-.rx-prescription-editor>.rx-patient-lookup{grid-area:lookup!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)!important;gap:8px!important;align-items:end!important;width:100%!important}
-.rx-prescription-editor>.rx-patient-lookup label{grid-column:1/-1!important}
-.rx-prescription-editor>.rx-patient-summary{grid-area:summary!important;width:100%!important;margin:0!important}
-.rx-prescription-editor>.rx-patient-history{grid-area:history!important;width:100%!important}
-.rx-prescription-editor>.rx-fields-card{grid-area:clinical!important;width:100%!important}
-.rx-prescription-editor>.rx-context-card{grid-area:context!important;width:100%!important}
-.rx-prescription-editor>.rx-medicine-card{grid-area:rx!important;width:100%!important}
-.rx-prescription-editor>.rx-rich-card{grid-area:rich!important;width:100%!important}
-.rx-prescription-editor>.rx-pad-card{grid-area:pad!important;width:100%!important}
-.rx-prescription-editor>.rx-template-card{grid-area:templates!important;width:100%!important}
-.rx-prescription-editor>.rx-calculator-card{grid-area:calc!important;width:100%!important}
-.rx-prescription-editor>.rx-diagnosis-suggestions{grid-area:diagnosis!important;width:100%!important}
-.rx-prescription-editor>.rx-main-actions{grid-area:actions!important;width:100%!important;position:sticky!important;bottom:6px!important;z-index:5}
-.rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.rx-prescription-editor>.rx-patient-lookup{grid-area:lookup!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)!important;gap:8px!important;align-items:end!important}
+.rx-prescription-editor>.rx-patient-lookup>label{grid-column:1/-1!important}
+.rx-prescription-editor>.rx-patient-summary{grid-area:summary!important}
+.rx-prescription-editor>.rx-patient-history{grid-area:history!important}
+.rx-prescription-editor>.rx-fields-card{grid-area:clinical!important}
+.rx-prescription-editor>.rx-context-card{grid-area:context!important}
+.rx-prescription-editor>.rx-medicine-card{grid-area:rx!important}
+.rx-prescription-editor>.rx-rich-card{grid-area:rich!important}
+.rx-prescription-editor>.rx-template-card{grid-area:templates!important}
+.rx-prescription-editor>.rx-calculator-card{grid-area:calc!important}
+.rx-prescription-editor>.rx-pad-card{grid-area:pad!important}
+.rx-prescription-editor>.rx-diagnosis-suggestions{grid-area:diagnosis!important}
+.rx-prescription-editor>.rx-main-actions{grid-area:actions!important;position:static!important}
+.rx-prescription-editor .rx-clinical-fields,
 .rx-prescription-editor .rx-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-.rx-prescription-editor .rx-context-grid .field:has(textarea){grid-column:1/-1}
-@media(min-width:901px) and (max-width:1200px){
- .rx-prescription-editor{grid-template-columns:minmax(0,34fr) minmax(0,66fr)!important;grid-template-areas:
-  "head head" "toolbar toolbar" "lookup lookup" "summary summary" "history history"
-  "clinical rx" "context rx" "context rich" "templates pad" "calc diagnosis" "actions actions"!important}
- .rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-context-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.rx-prescription-editor .rx-context-grid .field:has(textarea){grid-column:1/-1!important}
+.rx-prescription-editor .rx-medicine-list{min-width:0!important}
+@media(min-width:800px) and (max-width:999px){
+ .rx-prescription-editor{grid-template-columns:minmax(0,27fr) minmax(0,73fr)!important;grid-template-areas:
+  "toolbar toolbar"
+  "lookup lookup"
+  "summary summary"
+  "history history"
+  "clinical rx"
+  "context rx"
+  "templates rich"
+  "calc pad"
+  "diagnosis diagnosis"
+  "actions actions"!important}
 }
-@media(max-width:900px){
+@media(max-width:799px){
  .rx-prescription-editor{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:
-  "head" "toolbar" "lookup" "summary" "history" "clinical" "context" "rx" "rich" "pad" "templates" "calc" "diagnosis" "actions"!important}
+  "toolbar" "lookup" "summary" "history" "clinical" "context" "rx" "rich" "templates" "calc" "pad" "diagnosis" "actions"!important}
  .rx-prescription-editor>.rx-patient-lookup{grid-template-columns:minmax(0,1fr)!important}
- .rx-prescription-editor .rx-main-actions{position:static!important}
+ .rx-prescription-editor .rx-context-grid .field:has(textarea){grid-column:auto!important}
 }
 @media(max-width:620px){
- .rx-prescription-editor .rx-clinical-fields,.rx-prescription-editor .rx-context-grid,.rx-prescription-editor .rx-medicine-list .clinical-grid{grid-template-columns:minmax(0,1fr)!important}
+ .rx-prescription-editor .rx-clinical-fields,
+ .rx-prescription-editor .rx-context-grid{grid-template-columns:minmax(0,1fr)!important}
 }
 
 </style>
@@ -485,6 +469,6 @@ document.getElementById("deletePatientBtn").addEventListener("click",()=>{if(!db
 document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);document.getElementById("visitForm").addEventListener("submit",e=>{e.preventDefault();if(!selectedPatientId||!db)return;const date=document.getElementById("visitDate").value;const note=document.getElementById("visitNote").value.trim();if(!date||!note)return;const tx=db.transaction("visits","readwrite");tx.objectStore("visits").add({patientId:selectedPatientId,date,note,createdAt:new Date().toISOString()});tx.oncomplete=()=>{document.getElementById("visitNote").value="";loadVisits(selectedPatientId);if(window.refreshDashboard)window.refreshDashboard()}});
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(error=>console.error("Offline setup failed:",error)))}
 </script>
-<script src="./modules.js?v=50"></script>
+<script src="./modules.js?v=51"></script>
 </body>
 </html>
