@@ -1,10 +1,9 @@
-
-const CACHE_NAME = "medical-suite-v1";
-
+const CACHE_NAME = "medical-suite-v2";
 const APP_FILES = [
   "./",
   "./index.html",
-  "./manifest.json"
+  "./manifest.json",
+  "./sw.js"
 ];
 
 self.addEventListener("install", event => {
@@ -29,32 +28,27 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
-
   const url = new URL(event.request.url);
-
   if (url.origin !== self.location.origin) return;
 
   if (event.request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request)
-        .then(response => {
+      fetch(event.request).then(response => {
+        if (response && response.ok) {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache =>
-            cache.put("./index.html", copy)
+          event.waitUntil(
+            caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy))
           );
-          return response;
-        })
-        .catch(async () => {
-          return await caches.match("./index.html") ||
-                 await caches.match("./");
-        })
+        }
+        return response;
+      }).catch(async () =>
+        await caches.match("./index.html") || await caches.match("./")
+      )
     );
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then(cached => {
-      return cached || fetch(event.request);
-    })
+    caches.match(event.request).then(cached => cached || fetch(event.request))
   );
 });
