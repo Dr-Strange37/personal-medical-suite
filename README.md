@@ -49,3 +49,12 @@ Personal offline prescription and medical management app
 - Prescription printing now supports custom-header or blank-paper layout, and includes patient demographic/registration details. Previously saved prescriptions remain compatible; older records use the default print layout.
 - Medicine catalogue matching now includes the dataset's "Use for" indication text, in addition to brand, generic, strength, form, manufacturer and DAR. Diagnosis suggestions are derived only from the user's previously saved local clinical records and prescriptions.
 - No IndexedDB schema change: version **7**. Service Worker and importer cache aligned at **medical-suite-v22**.
+
+
+## Shifa ZilSoft-inspired workspace and payment ledger (2026-12-29)
+- Reworked desktop navigation into a compact horizontal clinical toolbar; prescription workspace uses a patient/history panel alongside the clinical writing and medicine order panel, with a stacked responsive layout on narrower screens.
+- Added A4, A5 and Letter prescription page sizes, custom pad-header / blank-paper printing, saved doctor/chamber profile defaults, patient demographic snapshot, and local diagnosis suggestions from the user's own prior clinical records and prescriptions.
+- Added a Payments module for patient-linked consultation fee records, amount, method, status, optional appointment/serial linkage, search, and collected/unpaid totals.
+- IndexedDB schema upgraded from 7 to 8 additively to create the payments store with patient/date/appointment indexes. Existing stores and patient records are retained. Older encrypted backups without a payments array remain restorable (payments restore as empty).
+- Service Worker and importer cache aligned at medical-suite-v23; modules.js remains in the precache.
+- ZilSoft's public screenshots and feature pages informed the compact top-toolbar, patient-details/clinical-note/medicine-order split, appointments/serials and payment workflow. Private source code and undocumented internals are not available, so this is a Shifa-native implementation of the public workflow.
