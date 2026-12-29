@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const DB_NAME="PersonalMedicalSuite", DB_VERSION=5;
+const DB_NAME="PersonalMedicalSuite", DB_VERSION=6;
 let ready=false, activePatient=null;
 const $=id=>document.getElementById(id);
 const today=()=>new Date().toISOString().slice(0,10);
@@ -14,6 +14,61 @@ function msg(box,text){let m=box.querySelector(".notice");if(!m){m=node("div","n
 function getAll(store){return new Promise((resolve,reject)=>{const tx=db.transaction(store,"readonly");const r=tx.objectStore(store).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)})}
 function save(store,value){return new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");const s=tx.objectStore(store);let r=value.id===undefined?s.add(value):s.put(value);r.onsuccess=()=>{value.id=r.result;};tx.oncomplete=()=>resolve(value);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Transaction aborted"))})}
 function remove(store,id){return new Promise((resolve,reject)=>{const tx=db.transaction(store,"readwrite");tx.objectStore(store).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
+
+function countStore(name){return new Promise((resolve,reject)=>{const tx=db.transaction(name,"readonly");const r=tx.objectStore(name).count();r.onsuccess=()=>resolve(r.result||0);r.onerror=()=>reject(r.error)})}
+function getMeta(key){return new Promise((resolve,reject)=>{const tx=db.transaction("appMeta","readonly");const r=tx.objectStore("appMeta").get(key);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)})}
+function setMeta(value){return new Promise((resolve,reject)=>{const tx=db.transaction("appMeta","readwrite");tx.objectStore("appMeta").put(value);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Metadata write aborted"))})}
+function putCatalogueBatch(records){return new Promise((resolve,reject)=>{const tx=db.transaction("medicineCatalogue","readwrite");const st=tx.objectStore("medicineCatalogue");records.forEach(r=>st.put(r));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Catalogue write aborted"))})}
+function findCatalogue(query,system,limit=50){return new Promise((resolve,reject)=>{const q=String(query||"").trim().toLowerCase();if(!q){resolve([]);return}const first=q.split(/\\s+/)[0];const tx=db.transaction("medicineCatalogue","readonly");const idx=tx.objectStore("medicineCatalogue").index("searchTerms");const req=idx.openCursor(IDBKeyRange.bound(first,first+"\\uffff"));const out=[],seen=new Set();req.onsuccess=()=>{const c=req.result;if(!c||out.length>=limit){resolve(out);return}const r=c.value;if(!seen.has(r.recordKey)){seen.add(r.recordKey);if((system==="all"||r.system===system)&&r.searchText.includes(q))out.push(r)}c.continue()};req.onerror=()=>reject(req.error)})}
+function normalizeCatalogueRecord(row,system){
+ const brand=String(row["Brand Name"]||"").trim();
+ const generic=String(row["Generic Name"]||row["Generic Name and Strength"]||"").trim();
+ const strength=String(row["Strength"]||"").trim();
+ const form=String(row["Dosage Description"]||row["Dosages"]||"").trim();
+ const manufacturer=String(row["Name of the Pharmaceutical"]||"").trim();
+ const dar=String(row["DAR"]||"").trim();
+ const rawPrice=String(row["Retail Price(TK.)"]||"").trim();
+ const parsedPrice=Number(rawPrice.replace(/,/g,""));
+ const priceBDT=Number.isFinite(parsedPrice)&&parsedPrice>0?parsedPrice:null;
+ const systemNames={allopathic:"Allopathic",ayurvedic:"Ayurvedic",herbal:"Herbal",homeopathic_and_biochemic:"Homeopathic / Biochemic",unani:"Unani"};
+ const recordKey=system+"|"+(dar||[brand,generic,strength,form,manufacturer].join("|"));
+ const fields=[brand,generic,strength,form,manufacturer,dar].filter(Boolean);
+ const searchTerms=Array.from(new Set(fields.map(x=>x.toLowerCase())));
+ return {recordKey,system,systemName:systemNames[system]||system,brand,generic,strength,form,manufacturer,dar,priceBDT,priceRaw:rawPrice,useFor:String(row["Use for"]||"").trim(),searchTerms,searchText:fields.join(" ").toLowerCase(),source:"BDMedData / DGDA",snapshotDate:"2025-12"};
+}
+async function importMedicineCatalogue(status,button){
+ button.disabled=true;button.textContent="Downloading and importing…";
+ try{
+  const base="./data/bangladesh-medicines/";
+  const mr=await fetch(base+"manifest.json");
+  if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
+  const manifest=await mr.json();
+  const cache=window.caches?await caches.open("medical-suite-v14"):null;
+  if(cache)await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone());
+  let processed=0;
+  for(const group of manifest.systems){
+   for(const file of group.files){
+    const url=base+file;
+    const response=await fetch(url);
+    if(!response.ok)throw Error(file+" could not be downloaded (HTTP "+response.status+")");
+    if(cache)await cache.put(new URL(url,location.href).href,response.clone());
+    const rows=await response.json();
+    const records=rows.map(row=>normalizeCatalogueRecord(row,group.key));
+    await putCatalogueBatch(records);
+    processed+=records.length;
+    status.textContent="Imported "+processed.toLocaleString()+" / "+manifest.totalRecords.toLocaleString()+" medicine records…";
+   }
+  }
+  if(processed!==manifest.totalRecords)throw Error("Record count mismatch: expected "+manifest.totalRecords+", received "+processed);
+  await setMeta({key:"medicineCatalogueImport",count:processed,snapshotDate:manifest.snapshotDate,importedAt:new Date().toISOString(),dataset:manifest.dataset});
+  status.textContent="Complete: "+processed.toLocaleString()+" records imported. Snapshot: "+manifest.snapshotDate+".";
+ }catch(error){
+  const n=await countStore("medicineCatalogue").catch(()=>0);
+  status.textContent="Import incomplete ("+n.toLocaleString()+" records saved). You can safely run it again; existing patient records are not affected. "+(error.message||error);
+ }finally{
+  button.disabled=false;button.textContent="Download / re-import medicine catalogue";
+ }
+}
 function makeList(container,items,empty,render){container.replaceChildren();if(!items.length){container.append(node("div","empty",empty));return}items.forEach(item=>container.append(render(item)))}
 async function patientsOptions(selectId,selected){const s=$(selectId);s.replaceChildren();const first=node("option","","Select patient");first.value="";s.append(first);const patients=await getAll("patients");patients.sort((a,b)=>String(a.name).localeCompare(String(b.name)));patients.forEach(p=>{const o=node("option","",p.name+" · #"+p.id);o.value=p.id;if(String(p.id)===String(selected))o.selected=true;s.append(o)})}
 function cardRow(title,meta,actions=[]){const row=node("div","patient-row");const left=node("div");left.append(node("div","patient-name",title),node("div","patient-meta",meta));const right=node("div","patient-actions");actions.forEach(a=>right.append(a));row.append(left,right);return row}
@@ -49,13 +104,41 @@ async function renderPrescriptions(){
  makeList(list,items,"No prescriptions saved yet.",x=>cardRow((names.get(String(x.patientId))||"Unknown patient")+" · "+x.date,(x.diagnosis||"No diagnosis")+" · "+x.items.length+" medicine item(s)",[btn("Print","small-btn",()=>printPrescription(x,names.get(String(x.patientId))||"Patient")) ,btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this prescription?")){await remove("prescriptions",x.id);await renderAll()}})]));s.append(list)
 }
 function printPrescription(rx,patient){const w=window.open("","_blank");if(!w){alert("Allow pop-ups to print the prescription.");return}const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));w.document.write("<!doctype html><html><head><title>Prescription</title><meta name='viewport' content='width=device-width'><style>body{font:14px Arial;padding:28px;color:#111}h1{font-size:22px}hr{margin:16px 0}table{width:100%;border-collapse:collapse}td,th{border:1px solid #aaa;padding:8px;text-align:left}small{color:#555}.sign{margin-top:70px;text-align:right}</style></head><body><h1>Medical Prescription</h1><p><b>Patient:</b> "+escHtml(patient)+" &nbsp; <b>Date:</b> "+escHtml(rx.date)+"</p><p><b>Diagnosis:</b> "+escHtml(rx.diagnosis)+"</p><table><tr><th>#</th><th>Medicine</th><th>Strength</th><th>Dose</th><th>Route</th><th>Frequency</th><th>Duration</th><th>Instructions</th></tr>"+rx.items.map((m,i)=>"<tr><td>"+(i+1)+"</td><td>"+escHtml(m.generic_brand)+"</td><td>"+escHtml(m.strength)+"</td><td>"+escHtml(m.dose)+"</td><td>"+escHtml(m.route)+"</td><td>"+escHtml(m.frequency)+"</td><td>"+escHtml(m.duration)+"</td><td>"+escHtml(m.instructions)+"</td></tr>").join("")+"</table><p><b>Advice / follow-up:</b><br>"+escHtml(rx.advice).replace(/\n/g,"<br>")+"</p><div class='sign'>"+escHtml(rx.doctor||"Treating Doctor")+"<br>Signature</div><script>window.onload=()=>window.print()<\/script></body></html>");w.document.close()}
+
 async function renderMedicines(){
- const s=setupSection("medicines","Medicine Database","Local personal catalogue. Enter verified generic, brand and manufacturer details; no unverified national price claims.");
+ const s=setupSection("medicines","Medicine Database","Bangladesh registered medicine index plus your personal entries.");
+ const registry=panel("Bangladesh registered medicine index","DGDA-derived BDMedData snapshot · December 2025");
+ const status=node("p","subtle");
+ const imported=await countStore("medicineCatalogue");
+ const meta=await getMeta("medicineCatalogueImport");
+ status.textContent=imported?(meta?"Imported "+imported.toLocaleString()+" records · Snapshot "+meta.snapshotDate:"Partial import: "+imported.toLocaleString()+" records saved."):"No national catalogue imported yet. Download size is approximately 15 MB.";
+ const importBtn=btn("Download / re-import medicine catalogue","primary",async()=>{await importMedicineCatalogue(status,importBtn);await renderMedicines()});
+ registry.append(status,importBtn,node("p","notice","The downloadable dataset contains 51,755 registered product records: 35,015 Allopathic, 8,263 Unani, 5,138 Ayurvedic, 2,481 Homeopathic / Biochemic and 858 Herbal. This is a December 2025 snapshot, not a live update. Listed prices may be outdated; verify current price and registration before use. Human and veterinary products are labelled separately."));
+ const source=node("a","subtle","Dataset source, methods and licence");source.href="https://ccds.ai/projects/BDMedData";source.target="_blank";source.rel="noopener noreferrer";source.style.display="inline-block";source.style.marginTop="8px";registry.append(source);s.append(registry);
+ const search=node("input","search");search.placeholder="Search brand, generic, strength, company or DAR";search.style.margin="14px 0";s.append(search);
+ const filter=selectField("Medicine system","catalogueSystem",[["allopathic","Allopathic (default)"],["all","All systems"],["ayurvedic","Ayurvedic"],["herbal","Herbal"],["homeopathic_and_biochemic","Homeopathic / Biochemic"],["unani","Unani"]]);filter.style.marginBottom="12px";s.append(filter);
+ const results=panel("National catalogue search","Up to 50 matching products");const resultArea=node("div","");results.append(resultArea);s.append(results);
+ async function drawCatalogue(){
+  const q=search.value.trim();resultArea.replaceChildren();
+  if(imported===0&&!(await countStore("medicineCatalogue"))){resultArea.append(node("div","empty","Download and import the catalogue first."));return}
+  if(q.length<2){resultArea.append(node("div","empty","Enter at least 2 characters to search the national catalogue."));return}
+  const found=await findCatalogue(q,filter.querySelector("select").value,50);
+  if(!found.length){resultArea.append(node("div","empty","No matching registered products found. Try a shorter brand or generic name."));return}
+  resultArea.append(node("p","subtle","Showing "+found.length+" matching result(s), maximum 50."));
+  found.forEach(m=>{
+   const metaParts=[m.generic,m.strength,m.form,m.manufacturer,m.priceBDT?"Listed price: ৳"+m.priceBDT:"",m.useFor?"Use: "+m.useFor:"",m.dar?"DAR: "+m.dar:"",m.systemName!=="Allopathic"?m.systemName:""].filter(Boolean);
+   resultArea.append(cardRow((m.brand||m.generic||"Unnamed product")+(m.strength?" · "+m.strength:""),metaParts.join(" · "),[]));
+  });
+ }
+ let timer;search.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>drawCatalogue().catch(e=>{resultArea.replaceChildren(node("div","notice","Search error: "+e.message))}),220)});
+ filter.querySelector("select").addEventListener("change",()=>drawCatalogue().catch(e=>{resultArea.replaceChildren(node("div","notice","Search error: "+e.message))}));
+ await drawCatalogue();
  const wrap=node("div");s.append(wrap);
- formBox(wrap,"Add medicine","Build your own verified catalogue",[field("Generic name *","mGeneric"),field("Brand name","mBrand"),field("Strength","mStrength"),field("Dosage form","mForm"),field("Manufacturer","mCompany"),field("Pack / price (optional)","mPrice"),field("Notes / source checked","mSource","textarea")],async()=>{if(!$("mGeneric").value.trim())throw Error("Generic name is required");await save("medicines",{generic:$("mGeneric").value.trim(),brand:$("mBrand").value.trim(),strength:$("mStrength").value.trim(),form:$("mForm").value.trim(),manufacturer:$("mCompany").value.trim(),price:$("mPrice").value.trim(),source:$("mSource").value.trim(),createdAt:new Date().toISOString()})});
- const search=node("input","search");search.placeholder="Search generic, brand or manufacturer";search.style.margin="14px 0";s.append(search);
- const list=panel("Medicine catalogue","User-maintained entries");s.append(list);const all=await getAll("medicines");
- function draw(q=""){const filtered=all.filter(m=>[m.generic,m.brand,m.manufacturer,m.strength].join(" ").toLowerCase().includes(q.toLowerCase()));makeList(list,filtered,"No medicines added. Add verified entries above.",m=>cardRow((m.generic||"")+" · "+(m.brand||"No brand"),[m.strength,m.form,m.manufacturer,m.price].filter(Boolean).join(" · ")+(m.source?" · Source: "+m.source:""),[btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this medicine entry?")){await remove("medicines",m.id);await renderAll()}})]))}draw();search.addEventListener("input",()=>draw(search.value))
+ formBox(wrap,"Add personal medicine entry","Keep your own verified notes or locally used brands",[field("Generic name *","mGeneric"),field("Brand name","mBrand"),field("Strength","mStrength"),field("Dosage form","mForm"),field("Manufacturer","mCompany"),field("Pack / price (optional)","mPrice"),field("Notes / source checked","mSource","textarea")],async()=>{if(!$("mGeneric").value.trim())throw Error("Generic name is required");await save("medicines",{generic:$("mGeneric").value.trim(),brand:$("mBrand").value.trim(),strength:$("mStrength").value.trim(),form:$("mForm").value.trim(),manufacturer:$("mCompany").value.trim(),price:$("mPrice").value.trim(),source:$("mSource").value.trim(),createdAt:new Date().toISOString()})});
+ const localSearch=node("input","search");localSearch.placeholder="Search your personal entries";localSearch.style.margin="14px 0";s.append(localSearch);
+ const localList=panel("My personal medicine entries","Separate from the national registry");s.append(localList);const all=await getAll("medicines");
+ function drawLocal(q=""){const filtered=all.filter(m=>[m.generic,m.brand,m.manufacturer,m.strength].join(" ").toLowerCase().includes(q.toLowerCase()));makeList(localList,filtered,"No personal entries added.",m=>cardRow((m.generic||"")+" · "+(m.brand||"No brand"),[m.strength,m.form,m.manufacturer,m.price].filter(Boolean).join(" · ")+(m.source?" · Source: "+m.source:""),[btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this personal medicine entry?")){await remove("medicines",m.id);await renderAll()}})]))}
+ drawLocal();localSearch.addEventListener("input",()=>drawLocal(localSearch.value));
 }
 async function renderInvestigations(){
  const s=setupSection("investigations","Investigations","Record investigation orders and results against a patient");
@@ -123,6 +206,25 @@ function renderBackupSettings(){
 }
 
 window.refreshMedicalModules=renderAll;window.refreshDashboard=updateDashboard;
-function boot(){if(typeof db!=="undefined"&&db)try{db.close()}catch(e){}const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=e=>{const d=e.target.result;const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};Object.entries(defs).forEach(([name,indexes])=>{let st;if(!d.objectStoreNames.contains(name))st=d.createObjectStore(name,{keyPath:"id",autoIncrement:true});else st=e.target.transaction.objectStore(name);indexes.forEach(([idx,path])=>{if(!st.indexNames.contains(idx))st.createIndex(idx,path,{unique:false})})})};req.onsuccess=async()=>{db=req.result;db.onversionchange=()=>db.close();ready=true;try{renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}};req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"}}
+
+function boot(){
+ if(typeof db!=="undefined"&&db)try{db.close()}catch(e){}
+ const req=indexedDB.open(DB_NAME,DB_VERSION);
+ req.onupgradeneeded=e=>{
+  const d=e.target.result;
+  const defs={appointments:[["patientId","patientId"],["date","date"]],prescriptions:[["patientId","patientId"],["date","date"]],medicines:[["generic","generic"],["brand","brand"]],investigations:[["patientId","patientId"],["date","date"]],reports:[["patientId","patientId"],["date","date"]],followups:[["patientId","patientId"],["dueDate","dueDate"]]};
+  Object.entries(defs).forEach(([name,indexes])=>{let st;if(!d.objectStoreNames.contains(name))st=d.createObjectStore(name,{keyPath:"id",autoIncrement:true});else st=e.target.transaction.objectStore(name);indexes.forEach(([idx,path])=>{if(!st.indexNames.contains(idx))st.createIndex(idx,path,{unique:false})})});
+  let cat;if(!d.objectStoreNames.contains("medicineCatalogue"))cat=d.createObjectStore("medicineCatalogue",{keyPath:"recordKey"});else cat=e.target.transaction.objectStore("medicineCatalogue");
+  if(!cat.indexNames.contains("system"))cat.createIndex("system","system",{unique:false});
+  if(!cat.indexNames.contains("searchTerms"))cat.createIndex("searchTerms","searchTerms",{unique:false,multiEntry:true});
+  if(!d.objectStoreNames.contains("appMeta"))d.createObjectStore("appMeta",{keyPath:"key"});
+ };
+ req.onsuccess=async()=>{
+  db=req.result;db.onversionchange=()=>db.close();ready=true;
+  try{renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
+  catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}
+ };
+ req.onerror=()=>{const status=$("status");if(status)status.textContent="Database error"};
+}
 window.addEventListener("load",boot);
 })();
