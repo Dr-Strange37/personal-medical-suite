@@ -284,8 +284,8 @@ const filter = () => {
 // calculators
 $('bmr').onclick = () => {
   const w = +$('wt').value, h = (+$('ft').value*12 + +$('in').value)*2.54, a = parseFloat($('age').value), sex = $('sex').value;
-  $('calc2').textContent = w && h && a >= 18 && (sex === 'পুরুষ' || sex === 'মহিলা')
-    ? 'BMR (Mifflin-St Jeor): ' + Math.round(10*w + 6.25*h - 5*a + (sex === 'পুরুষ' ? 5 : -161)) + ' kcal/দিন'
+  $('calc2').textContent = w && h && a >= 18 && (sex === 'Male' || sex === 'Female')
+    ? 'BMR (Mifflin-St Jeor): ' + Math.round(10*w + 6.25*h - 5*a + (sex === 'Male' ? 5 : -161)) + ' kcal/দিন'
     : 'ওজন, উচ্চতা, বয়স (১৮+) ও লিঙ্গ দিন';
 };
 ['iu','zx','zm','zs'].forEach(f => $(f).oninput = () => {
