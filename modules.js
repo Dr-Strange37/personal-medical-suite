@@ -43,15 +43,15 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  const cache=window.caches?await caches.open("medical-suite-v14"):null;
-  if(cache)await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone());
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v14")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
    for(const file of group.files){
     const url=base+file;
     const response=await fetch(url);
     if(!response.ok)throw Error(file+" could not be downloaded (HTTP "+response.status+")");
-    if(cache)await cache.put(new URL(url,location.href).href,response.clone());
+    if(cache)try{await cache.put(new URL(url,location.href).href,response.clone())}catch(cacheError){console.warn("Dataset chunk cache skipped",cacheError)}
     const rows=await response.json();
     const records=rows.map(row=>normalizeCatalogueRecord(row,group.key));
     await putCatalogueBatch(records);
