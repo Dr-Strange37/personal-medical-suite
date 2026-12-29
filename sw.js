@@ -1,10 +1,11 @@
-const CACHE_NAME = "medical-suite-v27";
+const CACHE_NAME = "medical-suite-v28";
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
   "./sw.js",
-  "./modules.js"
+  "./modules.js",
+  "./assets/shifa-mark.svg"
 ];
 
 self.addEventListener("install", event => {
