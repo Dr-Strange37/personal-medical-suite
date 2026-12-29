@@ -12,12 +12,12 @@ header{background:var(--sidebar);border-bottom:1px solid var(--line);color:var(-
 h1{font-size:20px;margin:0}
 h2{font-size:17px;margin:0 0 8px;color:var(--accent)}
 main{max-width:1100px;margin:auto;padding:12px;display:grid;gap:12px}
-section{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 label{display:block;font-size:13px}
 input,select,textarea,button{font:inherit;font-size:15px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
 textarea{min-height:70px;resize:vertical}
 button{width:auto;cursor:pointer}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e0a100}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}
 .two{display:grid;gap:12px}
 @media(min-width:800px){.two{grid-template-columns:1fr 1.6fr}}
