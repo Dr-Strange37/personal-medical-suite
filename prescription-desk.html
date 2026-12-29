@@ -225,7 +225,7 @@ function renderDrugSuggestions(rows){
  if(!rows.length){box.append(el('div',{className:'subtle',textContent:'No matching medicine found in the imported catalogue or personal entries.'}));box.hidden=false;$('drug').setAttribute('aria-expanded','true');return}
  rows.forEach(m=>{
   const form=String(m.form||''),lower=form.toLowerCase();
-  const short=/syrup|suspension/.test(lower)?'Syp':/capsule/.test(lower)?'Cap':/tablet|tab\\b/.test(lower)?'Tab':form;
+  const short=/syrup|suspension/.test(lower)?'Syp':/capsule/.test(lower)?'Cap':/tablet|tab\b/.test(lower)?'Tab':form;
   const type=short?short+(short!==form?' ('+form+')':''):'Dosage form not listed';
   const price=m.priceBDT?'৳'+m.priceBDT:m.price||'Price not listed';
   const defaultInfo=[m.defaultDose?'Default dose: '+m.defaultDose:'',m.defaultMeal?'Meal: '+m.defaultMeal:''].filter(Boolean).join(' · ');
@@ -405,7 +405,7 @@ async function openDrugDatabase(){
   if(!info.personal.length){personal.append(el('p',{className:'subtle',textContent:'No personal medicine entries added.'}));return}
   info.personal.forEach(m=>{
    const row=el('section',{className:'stack'});row.append(el('strong',{textContent:[m.brand,m.strength,m.generic].filter(Boolean).join(' · ')}),el('p',{textContent:[m.form,m.manufacturer,m.price].filter(Boolean).join(' · ')}),el('p',{textContent:[m.defaultDose?'Default dose: '+m.defaultDose:'',m.defaultMeal?'Meal: '+m.defaultMeal:''].filter(Boolean).join(' · ')||'No default dose or meal instruction saved.'}));
-   const actions=el('div',{className:'row'});actions.append(el('button',{textContent:'Edit defaults',onclick:()=>{generic.value=m.generic||'';brand.value=m.brand||'';strength.value=m.strength||'';form.value=m.form||'';company.value=m.manufacturer||'';price.value=m.price||'';defaultDose.value=m.defaultDose||'';defaultMeal.value=m.defaultMeal||'';source.value=m.source||'';editingMedicineId=m.id;add.textContent='Update personal medicine';}}),el('button',{textContent:'Use',onclick:()=>useMedicine(m)}),el('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this personal medicine entry?'))return;await rpc('drugdb:delete',{id:m.id});info.personal=await rpc('drugdb:personal');drawPersonal()}}));row.append(actions);personal.append(row);
+   const actions=el('div',{className:'row'});actions.append(el('button',{textContent:'Edit defaults',onclick:()=>{generic.value=m.generic||'';brand.value=m.brand||'';strength.value=m.strength||'';form.value=m.form||'';company.value=m.manufacturer||'';price.value=m.price||'';defaultDose.value=m.defaultDose||'';defaultMeal.value=m.defaultMeal||'';source.value=m.source||'';editingMedicineId=m.id;add.textContent='Update personal medicine';}}),el('button',{textContent:'Use',onclick:()=>useMedicine(m)}),el('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this personal medicine entry?'))return;await rpc('drugdb:delete',{id:m.id});info.personal=await rpc('drugdb:personal');drugCatalogueInfo={...(drugCatalogueInfo||{}),personal:info.personal};drawPersonal()}}));row.append(actions);personal.append(row);
   });
  };
  const drawResults=async()=>{
@@ -424,7 +424,7 @@ async function openDrugDatabase(){
  };
  try{
   await migrateLegacyDrugEntries();
-  info=await rpc('drugdb:init');info.personal=info.personal||[];
+  info=await rpc('drugdb:init');info.personal=info.personal||[];drugCatalogueInfo={count:info.count,personal:info.personal};
   status.textContent=info.count?info.count.toLocaleString()+' records imported · Snapshot '+(info.meta?.snapshotDate||'December 2025'):'No national catalogue imported yet. Download size is approximately 15 MB.';
   drawPersonal();
  }catch(error){status.textContent='Database connection error: '+error.message}
