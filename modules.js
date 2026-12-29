@@ -314,6 +314,21 @@ function renderBackupSettings(){
     const status={textContent:"",setAttribute(){}},button={disabled:false,textContent:""};
     await importMedicineCatalogue(status,button);
     result={status:status.textContent,count:await countStore("medicineCatalogue"),meta:await getMeta("medicineCatalogueImport")};
+   }else if(action==="drugdb:legacy"){
+    const marker=await getMeta("legacyRxDrugsImported");
+    if(!marker){
+     const existing=await getAll("medicines"),items=Array.isArray(payload.items)?payload.items:[];
+     for(const row of items){
+      if(!Array.isArray(row))continue;
+      const item={manufacturer:String(row[0]||"").trim(),generic:String(row[1]||"").trim(),brand:String(row[2]||"").trim()};
+      if(!item.generic&&!item.brand)continue;
+      if(existing.some(x=>String(x.generic||"").toLowerCase()===item.generic.toLowerCase()&&String(x.brand||"").toLowerCase()===item.brand.toLowerCase()&&String(x.manufacturer||"").toLowerCase()===item.manufacturer.toLowerCase()))continue;
+      await save("medicines",{...item,strength:"",form:"",price:"",source:"Migrated from previous Drug Database",createdAt:new Date().toISOString()});
+      existing.push(item);
+     }
+     await setMeta({key:"legacyRxDrugsImported",importedAt:new Date().toISOString(),count:items.length});
+    }
+    result=true;
    }else if(action==="drugdb:save"){
     if(!String(payload.generic||"").trim())throw Error("Generic name is required.");
     result=await save("medicines",{generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
