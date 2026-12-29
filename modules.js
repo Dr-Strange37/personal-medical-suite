@@ -333,7 +333,7 @@ async function restoreEncryptedBackup(file,pass){
  const key=await deriveBackupKey(pass,b64ToBytes(envelope.salt));let plain;
  try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.iv)},key,b64ToBytes(envelope.ciphertext))}catch(e){throw Error("Incorrect passphrase or damaged backup")}
  const payload=JSON.parse(new TextDecoder().decode(plain));if(payload.format!=="PersonalMedicalSuiteEncryptedBackup"||payload.version!==1||!payload.stores)throw Error("Backup contents are invalid");
- const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups"];
+ const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments"];
  for(const name of names){if(!Array.isArray(payload.stores[name])){if(name==="payments")payload.stores[name]=[];else throw Error("Backup is missing "+name)}}
  const restored={};for(const name of names)restored[name]=await Promise.all(payload.stores[name].map(async x=>{const y={...x};if(y.blob)y.blob=await recordFromBackup(y.blob);return y}));
  if(!confirm("Restore this encrypted backup? Existing patient, visit, clinical and module records on this device will be replaced. This cannot be undone."))return false;
