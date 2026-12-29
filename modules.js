@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v46")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v47")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -482,7 +482,34 @@ function printPrescription(rx,patient,existingWindow=null,autoPrint=true){
  const systems=[rx.general&&"General: "+rx.general,rx.cvs&&"CVS: "+rx.cvs,rx.heart&&"Heart: "+rx.heart,rx.lungs&&"Lungs: "+rx.lungs,rx.respiratory&&"Respiratory: "+rx.respiratory,rx.abdomen&&"Abdomen: "+rx.abdomen,rx.cns&&"CNS: "+rx.cns,rx.anaemia&&"Anaemia: "+rx.anaemia,rx.jaundice&&"Jaundice: "+rx.jaundice,rx.cyanosis&&"Cyanosis: "+rx.cyanosis,rx.oedema&&"Oedema: "+rx.oedema].filter(Boolean).join("\n");
  const richBox=document.createElement("div");richBox.innerHTML=String(rx.richTextHtml||"");richBox.querySelectorAll("script,style,iframe,object,svg,math,form,input,button").forEach(el=>el.remove());richBox.querySelectorAll("*").forEach(el=>Array.from(el.attributes).forEach(a=>{if(a.name!=="style")el.removeAttribute(a.name);else if(/url|expression|javascript/i.test(a.value))el.removeAttribute("style")}));const safeRich=richBox.innerHTML;
  const header=rx.printHeaderEnabled===false?"":(rx.header?"<h1>"+safe(rx.header)+"</h1>":"")+"<h2>"+labels.title+"</h2>";
- w.document.write("<!doctype html><html lang='"+(bn?"bn":"en")+"'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>"+labels.title+"</title><style>@page{size:"+safe(rx.paperSize||"A4")+";margin:14mm}body{font:14px Arial,'Noto Sans Bengali',sans-serif;color:#111;margin:0}.header{text-align:center;border-bottom:2px solid #222;padding:8px 0 12px;margin-bottom:12px}.header h1{font-size:20px;margin:0 0 5px}.patient{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #aaa;padding:8px 0}section{margin:9px 0;white-space:normal;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12px}th,td{border:1px solid #888;padding:7px;text-align:left;vertical-align:top}th{background:#eee}.sign{margin-top:45px;text-align:right;white-space:pre-line}.muted{color:#555;font-size:12px}.rx-rich{margin-top:10px}.rx-rich *{max-width:100%}@media print{button{display:none}}</style></head><body><header class='header'>"+header+"</header><div class='patient'><div><b>"+labels.patient+":</b> "+safe(patientData.name||"Patient")+"<br>"+safe(patientData.age?labels.age+": "+patientData.age:"")+" "+safe(patientData.gender||"")+"<br>"+safe(patientData.phone||"")+"<br>"+safe(patientData.regNo||"")+"<br>Patient ID: "+safe(patientData.id||patientData.patientId||rx.patientId||"")+(rx.visitNo?"<br>Visit No.: "+safe(rx.visitNo):"")+"</div><div><b>"+labels.date+":</b> "+safe(rx.date)+(rx.appointmentDate?"<br>Appointment: "+safe(rx.appointmentDate):"")+"<br>"+safe(patientData.address||"")+"</div></div>"+section(labels.history,include("pastHistory")?history:"")+section(labels.present,include("presentHistory")?rx.presentHistory:"")+section(labels.vitals,vitals)+section(labels.systems,systems)+section(labels.cc,rx.complaints)+section(labels.oe,rx.examination)+section(labels.diagnosis,rx.diagnosis)+"<table><thead><tr><th>#</th><th>"+labels.medicine+"</th><th>"+labels.dose+"</th><th>"+labels.route+"</th><th>"+labels.frequency+"</th><th>"+labels.duration+"</th><th>"+labels.instruction+"</th></tr></thead><tbody>"+rows+"</tbody></table>"+section(labels.tests,rx.investigations)+section(labels.advice,rx.advice)+(safeRich?"<section class='rx-rich'><b>Additional prescription text:</b><div>"+safeRich+"</div></section>":"")+section(labels.notes,include("notes")?rx.notes:"")+section(labels.followup,rx.followup)+"<div class='sign'>"+safe(rx.doctor||"")+"<br>"+labels.signature+"</div>"+(rx.footer?"<div class='muted' style='margin-top:14px;text-align:center'>"+safe(rx.footer)+"</div>":"")+"<script>"+(autoPrint?"window.onload=()=>window.print()":"window.onload=()=>{}")+"<\/script></body></html>");
+ const layout={headerHeight:5.7,headerWidth:21.1,patientHeight:2.6,patientWidth:21.1,clinicalHeight:19,clinicalWidth:7.6,rxHeight:19,rxWidth:13.3,footerHeight:1,footerWidth:21.1,pageHeight:29.6,pageWidth:21.3,...(rx.pageLayout||{})};
+ const cm=k=>Math.max(.5,Math.min(50,Number(layout[k])||1))+"cm";
+ const printHtml=`<!doctype html><html lang="${bn?"bn":"en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${labels.title}</title>
+ <style>
+ @page{size:${safe(rx.paperSize||"A4")} portrait;margin:0}
+ *{box-sizing:border-box}body{font:12px Arial,'Noto Sans Bengali',sans-serif;color:#111;margin:0;width:${cm("pageWidth")};min-height:${cm("pageHeight")};padding:0;overflow-wrap:anywhere}
+ .header{width:${cm("headerWidth")};height:${cm("headerHeight")};min-height:${cm("headerHeight")};text-align:center;border:1px solid #999;padding:8px;margin:0 auto 2mm;overflow:hidden}
+ .header h1{font-size:18px;margin:0 0 5px}.header h2{font-size:16px;margin:3px}
+ .patient{display:flex;justify-content:space-between;gap:8px;width:${cm("patientWidth")};height:${cm("patientHeight")};min-height:${cm("patientHeight")};border:1px solid #aaa;padding:5px;margin:0 auto 2mm;overflow:hidden}
+ .print-columns{display:grid;grid-template-columns:${cm("clinicalWidth")} ${cm("rxWidth")};gap:2mm;width:${cm("pageWidth")};margin:0 auto;align-items:start}
+ .clinical{width:${cm("clinicalWidth")};height:${cm("clinicalHeight")};min-height:${cm("clinicalHeight")};border:1px solid #aaa;padding:5px;overflow:hidden}
+ .rx-main{width:${cm("rxWidth")};height:${cm("rxHeight")};min-height:${cm("rxHeight")};border:1px solid #aaa;padding:6px;overflow:hidden}
+ section{margin:5px 0;white-space:normal;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin-top:8px;font-size:10px}th,td{border:1px solid #888;padding:4px;text-align:left;vertical-align:top}th{background:#eee}
+ .sign{margin-top:18px;text-align:right;white-space:pre-line}.muted{color:#555;font-size:10px}.rx-rich{margin-top:8px}.rx-rich *{max-width:100%}
+ .footer{width:${cm("footerWidth")};height:${cm("footerHeight")};min-height:${cm("footerHeight")};margin:2mm auto 0;text-align:center;overflow:hidden;font-size:10px}
+ @media print{button{display:none}}
+ </style></head><body>
+ <header class="header">${header}</header>
+ <div class="patient"><div><b>${labels.patient}:</b> ${safe(patientData.name||"Patient")}<br>${safe(patientData.age?labels.age+": "+patientData.age:"")} ${safe(patientData.gender||"")}<br>${safe(patientData.phone||"")}<br>${safe(patientData.regNo||"")}<br>Patient ID: ${safe(patientData.id||patientData.patientId||rx.patientId||"")}${rx.visitNo?"<br>Visit No.: "+safe(rx.visitNo):""}</div><div><b>${labels.date}:</b> ${safe(rx.date)}${rx.appointmentDate?"<br>Appointment: "+safe(rx.appointmentDate):""}<br>${safe(patientData.address||"")}</div></div>
+ <div class="print-columns"><div class="clinical">
+ ${section(labels.history,include("pastHistory")?history:"")}${section(labels.present,include("presentHistory")?rx.presentHistory:"")}${section(labels.vitals,vitals)}${section(labels.systems,systems)}${section(labels.cc,rx.complaints)}${section(labels.oe,rx.examination)}${section(labels.diagnosis,rx.diagnosis)}${section(labels.tests,rx.investigations)}
+ </div><div class="rx-main"><b style="font-size:20px">Rx.</b>
+ <table><thead><tr><th>#</th><th>${labels.medicine}</th><th>${labels.dose}</th><th>${labels.route}</th><th>${labels.frequency}</th><th>${labels.duration}</th><th>${labels.instruction}</th></tr></thead><tbody>${rows}</tbody></table>
+ ${section(labels.advice,rx.advice)}${safeRich?"<section class='rx-rich'>"+safeRich+"</section>":""}${section(labels.notes,include("notes")?rx.notes:"")}${section(labels.followup,rx.followup)}
+ <div class="sign">${safe(rx.doctor||"")}<br>${labels.signature}</div></div></div>
+ <div class="footer">${safe(rx.footer||"")}</div>
+ <script>${autoPrint?"window.onload=()=>window.print()":"window.onload=()=>{}"}<\/script></body></html>`;
+ w.document.write(printHtml);
  w.document.close();
 }
 
