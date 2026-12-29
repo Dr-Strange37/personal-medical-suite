@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v57")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v58")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -176,47 +176,13 @@ async function renderPrescriptions(){
   frame=node("iframe","");
   frame.id="prescriptionDeskFrame";
   frame.title="প্রেসক্রিপশন ডেস্ক";
-  frame.src="./prescription-desk.html?v=1";
+  frame.src="./prescription-desk.html?v=3";
   frame.loading="eager";
-  frame.style.cssText="display:block;width:100%;height:calc(100vh - 120px);min-height:850px;border:0;background:#eef3f1";
+  frame.style.cssText="display:block;width:100%;height:calc(100vh - 90px);min-height:850px;border:0;background:transparent";
   section.replaceChildren(frame);
  }
 }
-async function renderMedicines(){
- const s=setupSection("medicines","Medicine Database","Bangladesh registered medicine index plus your personal entries.");
- const registry=panel("Bangladesh registered medicine index","DGDA-derived BDMedData snapshot · December 2025");
- const status=node("p","subtle");
- const imported=await countStore("medicineCatalogue");
- const meta=await getMeta("medicineCatalogueImport");
- status.textContent=imported?(meta?"Imported "+imported.toLocaleString()+" records · Snapshot "+meta.snapshotDate:"Partial import: "+imported.toLocaleString()+" records saved."):"No national catalogue imported yet. Download size is approximately 15 MB.";
- const importBtn=btn("Download / re-import medicine catalogue","primary",async()=>{await importMedicineCatalogue(status,importBtn);await renderMedicines()});
- registry.append(status,importBtn,node("p","notice","The downloadable dataset contains 51,755 registered product records: 35,015 Allopathic, 8,263 Unani, 5,138 Ayurvedic, 2,481 Homeopathic / Biochemic and 858 Herbal. This is a December 2025 snapshot, not a live update. The DGHS FHIR guide dated 2026-10-12 separately references 39,196 DGDA finished-product concepts; that is a different terminology extract and is not imported here. Curex reported 68,800 listed brand records on 2026-11-24 (41,775 carried a DGDA registration number); no open bulk download/licence was identified, so those records are not copied here. Listed prices may be outdated; verify current price and registration before use. Human and veterinary products are labelled separately."));
- const source=node("a","subtle","BDMedData source, methods and licence");source.href="https://ccds.ai/projects/BDMedData";source.target="_blank";source.rel="noopener noreferrer";source.style.display="inline-block";source.style.marginTop="8px";registry.append(source);const live=node("a","subtle","Open Curex live brand directory (not imported)");live.href="https://curex.bd/brands";live.target="_blank";live.rel="noopener noreferrer";live.style.display="block";live.style.marginTop="6px";registry.append(live);const official=node("a","subtle","DGHS FHIR registered-drug terminology reference");official.href="https://fhir.dghs.gov.bd/core/0.4.7/ValueSet-dgda-registered-drugs.html";official.target="_blank";official.rel="noopener noreferrer";official.style.display="block";official.style.marginTop="6px";registry.append(official);s.append(registry);
- const search=node("input","search");search.placeholder="Search brand, generic, strength, company or DAR";search.style.margin="14px 0";s.append(search);
- const filter=selectField("Medicine system","catalogueSystem",[["allopathic","Allopathic (default)"],["all","All systems"],["ayurvedic","Ayurvedic"],["herbal","Herbal"],["homeopathic_and_biochemic","Homeopathic / Biochemic"],["unani","Unani"]]);filter.style.marginBottom="12px";s.append(filter);
- const results=panel("National catalogue search","Up to 50 matching products");const resultArea=node("div","");results.append(resultArea);s.append(results);
- async function drawCatalogue(){
-  const q=search.value.trim();resultArea.replaceChildren();
-  if(imported===0&&!(await countStore("medicineCatalogue"))){resultArea.append(node("div","empty","Download and import the catalogue first."));return}
-  if(q.length<2){resultArea.append(node("div","empty","Enter at least 2 characters to search the national catalogue."));return}
-  const found=await findCatalogue(q,filter.querySelector("select").value,50);
-  if(!found.length){resultArea.append(node("div","empty","No matching registered products found. Try a shorter brand or generic name."));return}
-  resultArea.append(node("p","subtle","Showing "+found.length+" matching result(s), maximum 50."));
-  found.forEach(m=>{
-   const metaParts=[m.generic,m.strength,m.form,m.manufacturer,m.priceBDT?"Listed price: ৳"+m.priceBDT:"",m.useFor?"Use: "+m.useFor:"",m.dar?"DAR: "+m.dar:"",m.systemName!=="Allopathic"?m.systemName:""].filter(Boolean);
-   resultArea.append(cardRow((m.brand||m.generic||"Unnamed product")+(m.strength?" · "+m.strength:""),metaParts.join(" · "),[]));
-  });
- }
- let timer;search.addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>drawCatalogue().catch(e=>{resultArea.replaceChildren(node("div","notice","Search error: "+e.message))}),220)});
- filter.querySelector("select").addEventListener("change",()=>drawCatalogue().catch(e=>{resultArea.replaceChildren(node("div","notice","Search error: "+e.message))}));
- await drawCatalogue();
- const wrap=node("div");s.append(wrap);
- formBox(wrap,"Add personal medicine entry","Keep your own verified notes or locally used brands",[field("Generic name *","mGeneric"),field("Brand name","mBrand"),field("Strength","mStrength"),field("Dosage form","mForm"),field("Manufacturer","mCompany"),field("Pack / price (optional)","mPrice"),field("Notes / source checked","mSource","textarea")],async()=>{if(!$("mGeneric").value.trim())throw Error("Generic name is required");await save("medicines",{generic:$("mGeneric").value.trim(),brand:$("mBrand").value.trim(),strength:$("mStrength").value.trim(),form:$("mForm").value.trim(),manufacturer:$("mCompany").value.trim(),price:$("mPrice").value.trim(),source:$("mSource").value.trim(),createdAt:new Date().toISOString()})});
- const localSearch=node("input","search");localSearch.placeholder="Search your personal entries";localSearch.style.margin="14px 0";s.append(localSearch);
- const localList=panel("My personal medicine entries","Separate from the national registry");s.append(localList);const all=await getAll("medicines");
- function drawLocal(q=""){const filtered=all.filter(m=>[m.generic,m.brand,m.manufacturer,m.strength].join(" ").toLowerCase().includes(q.toLowerCase()));makeList(localList,filtered,"No personal entries added.",m=>cardRow((m.generic||"")+" · "+(m.brand||"No brand"),[m.strength,m.form,m.manufacturer,m.price].filter(Boolean).join(" · ")+(m.source?" · Source: "+m.source:""),[btn("Delete","small-btn danger-btn",async()=>{if(confirm("Delete this personal medicine entry?")){await remove("medicines",m.id);await renderAll()}})]))}
- drawLocal();localSearch.addEventListener("input",()=>drawLocal(localSearch.value));
-}
+
 async function renderPayments(){
  const s=setupSection("payments","Payments & Visit Ledger","Track consultation fees and patient payment history");
  const patients=await getAll("patients");const appointments=await getAll("appointments");
@@ -258,7 +224,7 @@ async function updateDashboard(){
  const stats=document.querySelectorAll("#dashboard .stat-foot");if(stats[1])stats[1].textContent="Visits recorded today";if(stats[2])stats[2].textContent="Pending review";
  const grid=$("dashboard");const recentCards=grid.querySelectorAll(".grid-two .card");if(recentCards[0]){const latest=counts[0].slice().sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt))).slice(0,5);const target=recentCards[0].querySelector("#recent");if(target){target.replaceChildren();if(!latest.length)target.append(node("div","empty","No patients registered yet."));latest.forEach(p=>target.append(cardRow(p.name||"Patient",["#"+p.id,p.age? p.age+" years":"",p.phone].filter(Boolean).join(" · "),[btn("Open","small-btn",()=>openProfile(p.id))])))}} 
 }
-async function renderAll(){if(!ready)return;await Promise.all([renderAppointments(),renderPayments(),renderPrescriptions(),renderMedicines(),renderInvestigations(),renderReports(),renderFollowups(),updateDashboard()])}
+async function renderAll(){if(!ready)return;await Promise.all([renderAppointments(),renderPayments(),renderPrescriptions(),renderInvestigations(),renderReports(),renderFollowups(),updateDashboard()])}
 function openProfile(id){if(typeof window.openProfile==="function")window.openProfile(id)}
 
 async function bytesToB64(buffer){const bytes=new Uint8Array(buffer);let out="";for(let i=0;i<bytes.length;i+=0x8000)out+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(out)}
@@ -333,7 +299,32 @@ function renderBackupSettings(){
  section.append(c);
 }
 
-window.refreshMedicalModules=renderAll;window.refreshDashboard=updateDashboard;
+
+ // Same-origin bridge: prescription desk uses the existing local IndexedDB catalogue.
+ window.addEventListener("message",async event=>{
+  const frame=$("prescriptionDeskFrame");
+  if(event.origin!==location.origin||!frame||event.source!==frame.contentWindow)return;
+  const message=event.data||{},id=message.id,action=message.action,payload=message.payload||{};
+  if(!id||typeof action!=="string"||!action.startsWith("drugdb:"))return;
+  try{
+   let result;
+   if(action==="drugdb:init")result={count:await countStore("medicineCatalogue"),meta:await getMeta("medicineCatalogueImport"),personal:await getAll("medicines")};
+   else if(action==="drugdb:search")result=await findCatalogue(payload.query,payload.system||"all",50);
+   else if(action==="drugdb:import"){
+    const status={textContent:"",setAttribute(){}},button={disabled:false,textContent:""};
+    await importMedicineCatalogue(status,button);
+    result={status:status.textContent,count:await countStore("medicineCatalogue"),meta:await getMeta("medicineCatalogueImport")};
+   }else if(action==="drugdb:save"){
+    if(!String(payload.generic||"").trim())throw Error("Generic name is required.");
+    result=await save("medicines",{generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
+   }else if(action==="drugdb:delete"){await remove("medicines",payload.id);result=true}
+   else if(action==="drugdb:personal")result=await getAll("medicines");
+   else throw Error("Unsupported drug database action.");
+   event.source.postMessage({id,ok:true,result},location.origin);
+  }catch(error){event.source.postMessage({id,ok:false,error:error.message||String(error)},location.origin)}
+ });
+
+ window.refreshMedicalModules=renderAll;window.refreshDashboard=updateDashboard;
 
 function boot(){
  // Keep the main application database connection alive: index.html uses the shared global db.
