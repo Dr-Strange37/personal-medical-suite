@@ -165,8 +165,56 @@ function item(text, label, fn) {
   return li;
 }
 function drawMeds() {
+  const editor=$('editor');
+  const existing=new Map([...editor.querySelectorAll('[data-rx-medication]')].map(line=>[Number(line.dataset.rxMedication),line]));
+  meds.forEach((m,index)=>{
+    let line=existing.get(index);
+    if(!line){
+      line=document.createElement('p');
+      line.dataset.rxMedication=String(index);
+      line.style.cssText='margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
+      line.textContent=m;
+      editor.append(line);
+    }
+  });
+  [...editor.querySelectorAll('[data-rx-medication]')].forEach(line=>{
+    if(Number(line.dataset.rxMedication)>=meds.length)line.remove();
+  });
   $('list').replaceChildren(...meds.map((m, i) =>
-    item(m, 'মুছুন', () => { meds.splice(i, 1); drawMeds(); })));
+    item(m, 'মুছুন', () => {
+      const line=editor.querySelector('[data-rx-medication="'+i+'"]');
+      if(line)line.remove();
+      meds.splice(i,1);
+      editor.querySelectorAll('[data-rx-medication]').forEach(node=>{
+        const index=Number(node.dataset.rxMedication);
+        if(index>i)node.dataset.rxMedication=String(index-1);
+      });
+      drawMeds();
+    })));
+}
+function banglaDigits(value){
+ return String(value??'').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]);
+}
+function banglaDose(value){
+ let s=String(value||'').trim();
+ const phrases=[
+  [/once\s+daily/gi,'দিনে ১ বার'],[/twice\s+daily/gi,'দিনে ২ বার'],[/thrice\s+daily/gi,'দিনে ৩ বার'],
+  [/three\s+times\s+(?:a|per)\s+day/gi,'দিনে ৩ বার'],[/two\s+times\s+(?:a|per)\s+day/gi,'দিনে ২ বার'],
+  [/one\s+time\s+(?:a|per)\s+day/gi,'দিনে ১ বার'],[/every\s+(\d+)\s+hours?/gi,(_,n)=>'প্রতি '+banglaDigits(n)+' ঘণ্টা পরপর'],
+  [/after\s+meals?/gi,'খাবারের পরে'],[/before\s+meals?/gi,'খাবারের আগে'],[/at\s+bedtime/gi,'রাতে শোবার আগে'],
+  [/tablets?/gi,'ট্যাবলেট'],[/capsules?/gi,'ক্যাপসুল'],[/teaspoons?/gi,'চা-চামচ'],[/tablespoons?/gi,'টেবিল-চামচ'],
+  [/drops?/gi,'ফোঁটা'],[/puffs?/gi,'পাফ'],[/\bml\b/gi,'মি.লি.'],[/\bmg\b/gi,'মি.গ্রা.']
+ ];
+ phrases.forEach(([pattern,replacement])=>{s=s.replace(pattern,replacement)});
+ return banglaDigits(s);
+}
+function banglaDuration(value,unit){
+ let s=String(value||'').trim();
+ s=s.replace(/\s*days?\b/gi,' দিন').replace(/\s*weeks?\b/gi,' সপ্তাহ').replace(/\s*months?\b/gi,' মাস');
+ s=banglaDigits(s);
+ if(!s)return unit==='চলবে'?'চলবে':'';
+ if(/দিন|সপ্তাহ|মাস|চলবে/.test(s))return s;
+ return s+' '+unit;
 }
 function calc() {
   const w = +$('wt').value, m = (+$('ft').value*12 + +$('in').value) * 0.0254;
@@ -277,9 +325,9 @@ $('drug').addEventListener('blur',()=>setTimeout(hideDrugSuggestions,180));
 $('add').onclick = () => {
   const name = $('drug').value.trim();
   if (!name) return $('drug').focus();
-  const u = $('unit').value;
-  const dur = u === 'চলবে' ? u : $('dur').value && `${$('dur').value} ${u}`;
-  meds.push([name, $('dose').value, $('meal').value, dur].filter(Boolean).join(' — '));
+  const dose = banglaDose($('dose').value);
+  const duration = banglaDuration($('dur').value,$('unit').value);
+  meds.push([name,dose,$('meal').value,duration].filter(Boolean).join(' — '));
   ['drug','dose','dur'].forEach(f => $(f).value = '');
   drawMeds(); $('drug').focus();
 };
