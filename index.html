@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0b1220">
-<meta name="description" content="Shifa — Medical Practice Management">
+<meta name="description" content="Shifa — Medical Practice Management"><meta name="apple-mobile-web-app-title" content="Shifa"><link rel="icon" type="image/svg+xml" href="./assets/shifa-mark.svg">
 <link rel="manifest" href="./manifest.json">
 <title>Shifa</title>
 <style>
@@ -29,7 +29,7 @@
 
 
 /* Shifa clinical workbench refinements */
-.brand strong{font-size:17px;letter-spacing:.15px}.brand small{letter-spacing:1.1px}
+.brand strong{font-size:17px;letter-spacing:.15px}.brand small{letter-spacing:1.1px}.brand-mark-img{width:42px;height:42px;object-fit:contain;flex:none}.security-brand .brand-mark-img{width:46px;height:46px}
 .nav button{font-size:13px;font-weight:600;padding:11px 13px}
 .main{padding-top:22px}.topbar{padding-bottom:15px;border-bottom:1px solid var(--line);margin-bottom:21px}
 .topbar h1{font-size:24px;font-weight:720}
@@ -81,7 +81,7 @@
 <body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
-  <div class="brand"><div class="brand-mark">+</div><div><strong>Shifa</strong><small>MEDICAL PRACTICE</small></div></div>
+  <div class="brand"><img class="brand-mark-img" src="./assets/shifa-mark.svg" alt="Shifa Arabic calligraphy"><div><strong>Shifa</strong><small>MEDICAL PRACTICE</small></div></div>
   <div><div class="nav-label">WORKSPACE</div><nav class="nav">
     <button class="active" data-section="dashboard"><span class="ico">▦</span>Dashboard</button>
     <button data-section="patients"><span class="ico">♙</span>Patients</button>
@@ -136,7 +136,7 @@
 
 <div class="security-gate" id="securityGate" hidden>
   <div class="security-panel">
-    <div class="security-brand"><div class="brand-mark">+</div><div><strong>Shifa</strong><div class="subtle">LOCAL ACCESS CONTROL</div></div></div>
+    <div class="security-brand"><img class="brand-mark-img" src="./assets/shifa-mark.svg" alt="Shifa Arabic calligraphy"><div><strong>Shifa</strong><div class="subtle">LOCAL ACCESS CONTROL</div></div></div>
     <h2 id="securityTitle">Secure your workspace</h2>
     <p id="securityDescription">Create a one-time setup passphrase marker on this device. It will not be requested again. Use at least 10 characters.</p>
     <form id="securityForm">
