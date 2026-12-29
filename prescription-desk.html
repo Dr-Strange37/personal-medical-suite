@@ -1,20 +1,20 @@
 <!doctype html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>প্রেসক্রিপশন ডেস্ক</title>
+<title>Prescription Desk</title>
 <style>
-:root{--ink:#17302b;--leaf:#0f6b57;--mist:#eef3f1;--line:#c5d5cf;--paper:#fff}
+:root{color-scheme:dark;--bg:#0b1220;--sidebar:#101a2b;--panel:#142238;--panel2:#192b43;--line:#263a54;--text:#edf4fc;--muted:#91a5bd;--accent:#36c6bd;--paper:#142238}:root[data-theme="light"]{color-scheme:light;--bg:#f2f6fa;--sidebar:#fff;--panel:#fff;--panel2:#f6f9fc;--line:#e0e8f0;--text:#17283d;--muted:#6d8095;--accent:#138f8a;--paper:#fff}
 *{box-sizing:border-box}
-body{margin:0;background:var(--mist);color:var(--ink);font:16px/1.5 "Noto Sans Bengali",system-ui,sans-serif}
-header{background:var(--leaf);color:#fff;padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--sidebar);border-bottom:1px solid var(--line);color:var(--text);padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 h1{font-size:20px;margin:0}
-h2{font-size:17px;margin:0 0 8px;color:var(--leaf)}
+h2{font-size:17px;margin:0 0 8px;color:var(--accent)}
 main{max-width:1100px;margin:auto;padding:12px;display:grid;gap:12px}
-section{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px}
 label{display:block;font-size:13px}
-input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:4px;padding:8px;width:100%}
+input,select,textarea,button{font:inherit;font-size:15px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
 textarea{min-height:70px;resize:vertical}
 button{width:auto;cursor:pointer}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #e0a100}
@@ -26,11 +26,11 @@ ol{padding-left:22px}
 li{margin-bottom:8px}
 li button{padding:2px 8px;margin-left:8px;font-size:13px}
 #letterhead{display:none}
-nav{display:flex;gap:4px;overflow-x:auto;padding:6px;background:#fff;border-bottom:1px solid var(--line)}
+nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line)}
 nav button{white-space:nowrap}
 main{max-width:1400px}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
-#editor{min-height:260px;border:1px solid var(--line);border-radius:4px;padding:8px}
+#editor{min-height:260px;border:1px solid #9ba9b7;border-radius:4px;padding:8px;background:#fff;color:#111}
 dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
 .row{display:flex;gap:6px;flex-wrap:wrap}.row input[type=checkbox]{width:auto}
 #files img{max-width:120px;margin:4px}
@@ -53,13 +53,13 @@ dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
 </head>
 <body>
 <header>
- <h1>প্রেসক্রিপশন ডেস্ক</h1>
+ <h1>Prescription Desk</h1>
  <div>
-  <button id="new">নতুন রোগী</button>
-  <button id="view">প্রিভিউ</button>
-  <button id="save">শুধু সেভ</button>
-  <button id="print">সেভ ও প্রিন্ট</button>
-  <button id="plain">সেভ ও প্রিন্ট (হেডার ছাড়া)</button>
+  <button id="new">New Patient</button>
+  <button id="view">Preview</button>
+  <button id="save">Save</button>
+  <button id="print">Save & Print</button>
+  <button id="plain">Save & Print (No Header)</button>
  </div>
 </header>
 <nav id="menu"></nav>
@@ -67,13 +67,13 @@ dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
  <div id="letterhead"></div>
 
  <section class="grid" id="patient">
-  <label>নাম<input id="name"></label>
-  <label>বয়স<input id="age"></label>
-  <label>লিঙ্গ<select id="sex"><option></option><option>পুরুষ</option><option>মহিলা</option><option>অন্যান্য</option></select></label>
-  <label>মোবাইল<input id="mobile" inputmode="tel"></label>
-  <label>ঠিকানা<input id="address"></label>
-  <label>রেজি. নং<input id="reg"></label>
-  <label>তারিখ<input id="date" type="date"></label>
+  <label>Patient Name<input id="name"></label>
+  <label>Age<input id="age"></label>
+  <label>Gender<select id="sex"><option></option><option>Male</option><option>Female</option><option>Other</option></select></label>
+  <label>Mobile<input id="mobile" inputmode="tel"></label>
+  <label>Address<input id="address"></label>
+  <label>Registration No.<input id="reg"></label>
+  <label>Date<input id="date" type="date"></label>
  </section>
 
  <div class="two">
@@ -85,8 +85,8 @@ dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
    <label>Drug history<textarea id="dh"></textarea></label>
    <label>Past history<textarea id="past"></textarea></label>
    <label>Present history<textarea id="present"></textarea></label>
-   <label>নোট<textarea id="notes"></textarea></label>
-   <div class="row noprint">প্রিন্ট: <span><input type="checkbox" id="pp" checked> Past</span><span><input type="checkbox" id="pr" checked> Present</span><span><input type="checkbox" id="pn"> Notes</span><span><input type="checkbox" id="pe"> EDD</span></div>
+   <label>Notes<textarea id="notes"></textarea></label>
+   <div class="row noprint">Print: <span><input type="checkbox" id="pp" checked> Past</span><span><input type="checkbox" id="pr" checked> Present</span><span><input type="checkbox" id="pn"> Notes</span><span><input type="checkbox" id="pe"> EDD</span></div>
    <div id="eddp"></div>
   </section>
 
@@ -115,41 +115,41 @@ dialog{width:min(700px,94vw);border:1px solid var(--line);border-radius:6px}
   </section>
 
   <section class="stack noprint">
-   <h2>টেমপ্লেট</h2>
+   <h2>Templates</h2>
    <div id="tpl" class="stack"></div>
-   <h2>ওষুধ ফিল্টার</h2>
+   <h2>Medicine Filter</h2>
    <input id="fc" placeholder="Company"><input id="fg" placeholder="Generic"><input id="fb" placeholder="Brand">
    <div id="found" class="row"></div>
   </section>
  </div>
 
  <section class="noprint stack">
-  <h2>BMI ও EDD</h2>
+  <h2>BMI & EDD</h2>
   <div class="grid">
-   <label>ওজন (kg)<input id="wt" type="number"></label>
-   <label>উচ্চতা (ফুট)<input id="ft" type="number"></label>
-   <label>ইঞ্চি<input id="in" type="number"></label>
+   <label>Weight (kg)<input id="wt" type="number"></label>
+   <label>Height (feet)<input id="ft" type="number"></label>
+   <label>Inches<input id="in" type="number"></label>
    <label>LMP<input id="lmp" type="date"></label>
   </div>
   <div id="calc" aria-live="polite"></div>
   <div class="grid">
-   <label>পুরুষ/মহিলা ও বয়স থেকে BMR<button id="bmr">BMR হিসাব</button></label>
-   <label>Insulin unit/kg/দিন<input id="iu" type="number" step="0.1"></label>
-   <label>Z: মাপ<input id="zx" type="number"></label>
-   <label>WHO median<input id="zm" type="number"></label>
+   <label>BMR by sex, age & weight<button id="bmr">Calculate BMR</button></label>
+   <label>Insulin unit/kg/day<input id="iu" type="number" step="0.1"></label>
+   <label>Z: Measurement<input id="zx" type="number"></label>
+   <label>WHO Median<input id="zm" type="number"></label>
    <label>1 SD<input id="zs" type="number"></label>
   </div>
   <div id="calc2" aria-live="polite"></div>
  </section>
 
  <section class="noprint stack">
-  <h2>সেভ করা প্রেসক্রিপশন</h2>
-  <input id="search" placeholder="নাম বা মোবাইল দিয়ে খুঁজুন">
+  <h2>Saved Prescriptions</h2>
+  <input id="search" placeholder="Search by name or mobile">
   <ol id="records"></ol>
  </section>
 
  <section class="noprint">
-  <label>প্রিন্টের হেডার (ডাক্তারের নাম, ডিগ্রি, চেম্বার)<textarea id="head"></textarea></label>
+  <label>Print Header (Doctor's Name, Qualification, Chamber)<textarea id="head"></textarea></label>
  </section>
 </main>
 <dialog id="dlg"><h2 id="dt"></h2><div id="db" class="stack"></div><p><button onclick="dlg.close()">বন্ধ করুন</button></p></dialog>
@@ -299,25 +299,25 @@ $('bmr').onclick = () => {
 const records = $('records').closest('section'), head = $('head').closest('section');
 records.hidden = head.hidden = true;
 const pages = {
-  'প্রেসক্রিপশন': () => scrollTo(0,0),
-  'সব প্রেসক্রিপশন': () => { records.hidden = false; drawRecords(); show('সব প্রেসক্রিপশন', records); },
-  'ড্রাগ ডাটাবেস': () => {
+  'Prescription': () => scrollTo(0,0),
+  'All Prescriptions': () => { records.hidden = false; drawRecords(); show('All Prescriptions', records); },
+  'Drug Database': () => {
     const t = el('textarea', { value:load('rx-drugs', []).map(d => d.join(', ')).join('\n'), placeholder:'প্রতি লাইনে: Company, Generic, Brand' });
-    show('ড্রাগ ডাটাবেস', t, el('button', { textContent:'সেভ', onclick:() => { if (store('rx-drugs', t.value.split('\n').filter(Boolean).map(l => l.split(',').map(x => x.trim())))) { filter(); dlg.close(); } } }));
+    show('Drug Database', t, el('button', { textContent:'সেভ', onclick:() => { if (store('rx-drugs', t.value.split('\n').filter(Boolean).map(l => l.split(',').map(x => x.trim())))) { filter(); dlg.close(); } } }));
   },
-  'অ্যাপয়েন্টমেন্ট': () => {
+  'Appointments': () => {
     const t = el('textarea', { value:load('rx-appt', ''), placeholder:'তারিখ, সময়, নাম, মোবাইল' });
-    t.oninput = () => store('rx-appt', t.value); show('অ্যাপয়েন্টমেন্ট', t);
+    t.oninput = () => store('rx-appt', t.value); show('Appointments', t);
   },
-  'পেমেন্ট': () => {
+  'Payments': () => {
     const all = load('rx-records', []), sum = r => r.reduce((n,x) => n + (+x.fee || 0), 0);
-    show('পেমেন্ট', el('p', { textContent:`আজ: ${sum(all.filter(r => r.date === today()))} টাকা | মোট: ${sum(all)} টাকা` }));
+    show('Payments', el('p', { textContent:`আজ: ${sum(all.filter(r => r.date === today()))} টাকা | মোট: ${sum(all)} টাকা` }));
   },
-  'হেডার এডিট': () => { head.hidden = false; show('হেডার এডিট', head); },
-  'পেজ সেটআপ': () => {
+  'Edit Header': () => { head.hidden = false; show('Edit Header', head); },
+  'Page Setup': () => {
     const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
     const m = el('input', { type:'number', value:10 });
-    show('পেজ সেটআপ (মার্জিন mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); dlg.close(); } }));
+    show('Page Setup (Margin mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); dlg.close(); } }));
   },
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
@@ -333,6 +333,11 @@ $('view').onclick = () => {
   show('প্রিভিউ', ...copy.children);
 };
 fresh();
+</script>
+<script>
+function applyDeskTheme(){document.documentElement.dataset.theme=localStorage.getItem("pms-theme")==="light"?"light":"dark"}
+applyDeskTheme();
+window.addEventListener("storage",event=>{if(event.key==="pms-theme")applyDeskTheme()});
 </script>
 </body>
 </html>
