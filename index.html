@@ -72,6 +72,30 @@
 @media(max-width:620px){.rx-writing-panel .clinical-grid{grid-template-columns:1fr}}
 
 
+
+.rx-prescription-editor{display:grid;grid-template-columns:minmax(230px,.72fr) minmax(0,1.8fr);gap:12px;align-items:start}
+.rx-prescription-editor>.card-head,.rx-prescription-editor>.rx-editor-toolbar,.rx-prescription-editor>.rx-main-actions{grid-column:1/-1}
+.rx-editor-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 2px}
+.rx-editor-toolbar .badge{background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:6px 9px;font-size:11px;font-weight:800;letter-spacing:.5px}
+.rx-prescription-editor>.rx-patient-lookup{grid-column:1;grid-row:3}
+.rx-prescription-editor>.rx-patient-summary{grid-column:1;grid-row:4;background:var(--panel2);padding:12px;border:1px solid var(--line);border-radius:9px}
+.rx-prescription-editor>.rx-patient-history{grid-column:1;grid-row:5;background:var(--panel2);padding:12px;border:1px solid var(--line);border-radius:9px}
+.rx-prescription-editor>.rx-fields-card{grid-column:2;grid-row:3/span 3}
+.rx-prescription-editor>.rx-pad-card{grid-column:2;grid-row:6}
+.rx-prescription-editor>.rx-medicine-card{grid-column:2;grid-row:7}
+.rx-prescription-editor>.rx-diagnosis-suggestions{grid-column:2;grid-row:8}
+.rx-prescription-editor .rx-clinical-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rx-prescription-editor .rx-clinical-fields textarea{min-height:82px;resize:vertical}
+.rx-prescription-editor .rx-main-actions{position:sticky;bottom:8px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:0 8px 28px #0002;flex-wrap:wrap}
+.rx-prescription-editor .rx-main-actions button{min-height:42px}
+.rx-medicine-list>.card{border:1px solid var(--line);background:var(--panel2)}
+.rx-medicine-list .clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rx-medicine-list .card-head{flex-wrap:wrap}
+.rx-medicine-list .card-head button{padding:5px 8px}
+.rx-prescription-editor>.rx-patient-lookup input,.rx-prescription-editor>.rx-patient-lookup select{width:100%;margin-top:6px}
+@media(max-width:900px){.rx-prescription-editor{grid-template-columns:1fr}.rx-prescription-editor>.card-head,.rx-prescription-editor>.rx-editor-toolbar,.rx-prescription-editor>.rx-main-actions,.rx-prescription-editor>.rx-patient-lookup,.rx-prescription-editor>.rx-patient-summary,.rx-prescription-editor>.rx-patient-history,.rx-prescription-editor>.rx-fields-card,.rx-prescription-editor>.rx-pad-card,.rx-prescription-editor>.rx-medicine-card,.rx-prescription-editor>.rx-diagnosis-suggestions{grid-column:1;grid-row:auto}}
+@media(max-width:620px){.rx-prescription-editor .rx-clinical-fields,.rx-medicine-list .clinical-grid{grid-template-columns:1fr}.rx-prescription-editor>.rx-main-actions{position:static}}
+
 .barcode-panel{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:13px;margin-top:12px}
 .barcode-panel svg{display:block;max-width:100%;height:66px;background:#fff;padding:5px;border-radius:4px}
 .barcode-panel .barcode-caption{font-size:11px;color:var(--muted);margin-top:4px;letter-spacing:.6px}
