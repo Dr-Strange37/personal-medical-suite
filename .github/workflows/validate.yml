@@ -1,0 +1,59 @@
+name: Validate Shifa
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript, app versions and medicine dataset
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const cp = require('node:child_process');
+          const index = fs.readFileSync('index.html', 'utf8');
+          const modules = fs.readFileSync('modules.js', 'utf8');
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const dataManifest = JSON.parse(fs.readFileSync('data/bangladesh-medicines/manifest.json', 'utf8'));
+          const inline = [...index.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+            .map(m => m[1]).filter(s => s.trim());
+          inline.forEach((source, i) => {
+            const file = `/tmp/shifa-inline-${i}.js`;
+            fs.writeFileSync(file, source);
+            const result = cp.spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+            if (result.status !== 0) throw new Error(result.stderr || `Inline script ${i} failed syntax check`);
+          });
+          for (const file of ['modules.js', 'sw.js']) {
+            const result = cp.spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+            if (result.status !== 0) throw new Error(result.stderr || `${file} failed syntax check`);
+          }
+          const mainVersion = Number((index.match(/indexedDB\\.open\\(["']PersonalMedicalSuite["'],\\s*(\\d+)\\)/) || [])[1]);
+          const moduleVersion = Number((modules.match(/DB_VERSION\\s*=\\s*(\\d+)/) || [])[1]);
+          if (!mainVersion || mainVersion !== moduleVersion) throw new Error(`IndexedDB version mismatch: main=${mainVersion}, modules=${moduleVersion}`);
+          const swCache = (sw.match(/CACHE_NAME\\s*=\\s*["']([^"']+)/) || [])[1];
+          const importerCache = (modules.match(/caches\\.open\\(["']([^"']+)/) || [])[1];
+          if (!swCache || swCache !== importerCache) throw new Error(`Cache mismatch: SW=${swCache}, importer=${importerCache}`);
+          if (!sw.includes('"./modules.js"') || !index.includes('src="./modules.js"')) throw new Error('modules.js must be loaded and precached');
+          if (!manifest.icons?.some(icon => icon.src === './assets/shifa-mark.svg')) throw new Error('Shifa icon is missing from PWA manifest');
+          let total = 0, chunks = 0;
+          for (const group of dataManifest.systems) {
+            let count = 0;
+            for (const file of group.files) {
+              const rows = JSON.parse(fs.readFileSync(`data/bangladesh-medicines/${file}`, 'utf8'));
+              if (!Array.isArray(rows)) throw new Error(`${file} is not a JSON array`);
+              count += rows.length; chunks++;
+            }
+            if (count !== group.records) throw new Error(`${group.name}: expected ${group.records}, got ${count}`);
+            total += count;
+          }
+          if (total !== dataManifest.totalRecords) throw new Error(`Dataset total mismatch: expected ${dataManifest.totalRecords}, got ${total}`);
+          console.log(`PASS: ${inline.length} inline script(s), modules.js, sw.js, schema v${mainVersion}, cache ${swCache}, ${chunks} dataset chunks / ${total} records.`);
+          NODE
