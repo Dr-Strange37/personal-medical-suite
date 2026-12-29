@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v22")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v23")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -354,7 +354,7 @@ function renderBackupSettings(){
  const section=$("settings");if(!section||section.querySelector("#backupPanel"))return;
  const c=panel("Encrypted backup & restore","AES-256-GCM encrypted backup file");
  c.id="backupPanel";
- const p=node("p","subtle","Create a password-encrypted backup of patient, clinical, prescription, appointment, investigation, follow-up and report data. The backup password is not stored. Keep it safe; it cannot be recovered.");
+ const p=node("p","subtle","Create a password-encrypted backup of patient, clinical, prescription, appointment, payment, investigation, follow-up and report data. The backup password is not stored. Keep it safe; it cannot be recovered.");
  const pass=node("input");pass.type="password";pass.id="backupPass";pass.placeholder="Backup password (12+ characters)";pass.autocomplete="new-password";pass.style.cssText="width:100%;padding:12px;margin:8px 0;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:9px";
  const exp=btn("Export encrypted backup","primary",async()=>{if(pass.value.length<12){msg(c,"Use a backup password of at least 12 characters.");return}try{await exportEncryptedBackup(pass.value);msg(c,"Encrypted backup file created. Store it somewhere private and safe.")}catch(e){msg(c,"Backup failed: "+e.message)}});
  const file=node("input");file.type="file";file.accept=".pmsbackup,.json,application/json";file.style.cssText="display:block;width:100%;margin:12px 0";
