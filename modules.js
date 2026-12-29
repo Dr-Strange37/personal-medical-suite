@@ -44,7 +44,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v38")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v39")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -236,7 +236,6 @@ async function renderPrescriptions(){
  const height=addContext("Height (cm)","height","cm","number");
  const bmi=addContext("BMI (auto-calculated)","bmi","kg/m²");bmi.readOnly=true;
  const heightParts=()=>{const ft=Number(contextFields.heightFeet.value),inch=Number(contextFields.heightInch.value);if(ft||inch){height.value=((ft*12+inch)*2.54).toFixed(1);updateBmi()}};
- contextFields.heightFeet.addEventListener("input",heightParts);contextFields.heightInch.addEventListener("input",heightParts);
  const oeHeading=node("div","rx-subheading","O/E BOX — STRUCTURED EXAMINATION");oeHeading.style.gridColumn="1 / -1";contextGrid.append(oeHeading);
  addContext("General condition","general","General appearance, pallor, jaundice, oedema");
  addContext("Heart / CVS","cvs","Heart sounds, murmurs, perfusion");
@@ -257,6 +256,7 @@ async function renderPrescriptions(){
  addContext("EDD","edd","Expected date of delivery");
  addContext("Height (feet)","heightFeet","Feet");
  addContext("Height (inch)","heightInch","Inches");
+ contextFields.heightFeet.addEventListener("input",heightParts);contextFields.heightInch.addEventListener("input",heightParts);
  addContext("Ideal weight","idealWeight","kg");
  addContext("Weight class","weightClass","Underweight / ideal / overweight");
  const updateBmi=()=>{const w=Number(weight.value),h=Number(height.value);bmi.value=w>0&&h>0?(w/((h/100)**2)).toFixed(1):""};
