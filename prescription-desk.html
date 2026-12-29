@@ -272,7 +272,8 @@ function migrateLegacyDrugEntries(){
 function show(title,...nodes){
  const main=document.querySelector('main'),host=$('pageHost'),content=$('pageContent');
  [records,head].forEach(section=>{if(section.parentElement===content)main.insertBefore(section,host)});
- [...main.children].forEach(child=>{if(child!==$('letterhead')&&child!==host)child.hidden=true});
+ const visible=new Set(nodes);
+ [...main.children].forEach(child=>{if(child!==$('letterhead')&&child!==host){child.hidden=!visible.has(child)}});
  $('pageTitle').textContent=title;content.replaceChildren(...nodes);host.hidden=false;scrollTo(0,0);
 }
 function closePage(){
