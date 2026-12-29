@@ -77,3 +77,5 @@ Personal offline prescription and medical management app
 - GitHub Actions push workflow and commit status endpoints returned no runs/statuses for the prior release; Pages deployment remains unverified until the live URL is checked.
 - Live IndexedDB data is not encrypted at rest. Encrypted backup protects exported backup files only. Do not store real patient information until an independently reviewed encryption and recovery design has been implemented and tested.
 - Not implemented in this offline-only release: cloud sync, NAS backup automation, built-in AI, staff/role permissions, and direct SMS gateway sending. These require additional infrastructure, credentials, or security design and cannot safely be represented as completed.
+
+- Final post-branding cache revision: **medical-suite-v28** in both the Service Worker and medicine importer; the Arabic SVG mark is included in the offline precache.
