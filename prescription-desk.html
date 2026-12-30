@@ -28,7 +28,7 @@ li button{padding:2px 8px;margin-left:8px;font-size:13px}
 #letterhead{display:none}
 nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line);scrollbar-width:thin}
 nav button{width:auto;flex:0 0 auto;white-space:nowrap}
-main{max-width:1400px;padding-top:0}
+main{max-width:1400px;padding-top:0}main.page-mode>:not(#pageHost):not(#letterhead){display:none!important}
 .page-host{padding:0 2px 12px}.page-host[hidden]{display:none}.page-heading{display:flex;align-items:center;justify-content:flex-end;gap:12px;border:0;padding:0;margin:0}.page-heading h2{display:none}.page-heading button{white-space:nowrap}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
 #editor{min-height:520px;height:auto;border:1px solid #9ba9b7;border-radius:4px;padding:12px;background:#fff;color:#111}
@@ -465,6 +465,7 @@ function migrateLegacyDrugEntries(){
 
 function show(title,...nodes){
  const main=document.querySelector('main'),host=$('pageHost'),content=$('pageContent');
+ main.classList.add('page-mode');
  [records,head].forEach(section=>{if(section.parentElement===content)main.insertBefore(section,host)});
  const visible=new Set(nodes);
  [...main.children].forEach(child=>{if(child!==$('letterhead')&&child!==host){child.hidden=!visible.has(child)}});
@@ -472,6 +473,7 @@ function show(title,...nodes){
 }
 function closePage(){
  const main=document.querySelector('main'),host=$('pageHost');
+ main.classList.remove('page-mode');
  [records,head].forEach(section=>{if(section.parentElement===$('pageContent'))main.insertBefore(section,host)});
  $('pageContent').replaceChildren();host.hidden=true;records.hidden=true;head.hidden=true;
  [...main.children].forEach(child=>{if(child!==host)child.hidden=false});
