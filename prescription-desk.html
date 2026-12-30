@@ -181,7 +181,7 @@ function drawMeds() {
       number.contentEditable='false';
       line.prepend(number);
     }
-    number.textContent=(index+1)+'. ';
+    number.textContent=banglaDigits(index+1)+'. ';
     let text=line.querySelector('[data-rx-medication-text]');
     if(!text){
       const oldText=(line.textContent||'').replace((index+1)+'. ','').replace('মুছুন','').trim()||m;
