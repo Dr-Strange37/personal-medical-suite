@@ -1135,17 +1135,6 @@ show=function(title,...nodes){
 const originalClosePage=closePage;
 closePage=function(){originalClosePage();setActiveMenu('New Prescription')};
 setActiveMenu('New Prescription');
-$('view').onclick = () => {
-  const copy = document.querySelector('main').cloneNode(true);
-  copy.querySelector('#pageHost')?.remove();
-  const src = document.querySelectorAll('main input,main textarea,main select');
-  copy.querySelectorAll('input,textarea,select').forEach((f,i) => f.value = src[i].value);
-  copy.querySelectorAll('.noprint,button').forEach(n => n.remove());
-  copy.querySelectorAll('input,textarea,select').forEach(f => { if (!f.value) f.closest('label')?.remove(); });
-  copy.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
-  copy.querySelectorAll('[contenteditable]').forEach(n => n.contentEditable = false);
-  show('প্রিভিউ', ...copy.children);
-};
 function applyDeskTheme(){document.documentElement.dataset.theme=localStorage.getItem("pms-theme")==="light"?"light":"dark"}
 applyDeskTheme();
 function reportPrescriptionHeight(){
