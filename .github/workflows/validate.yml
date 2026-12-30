@@ -47,9 +47,9 @@ jobs:
             const result = cp.spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
             if (result.status !== 0) throw new Error(result.stderr || 'Prescription desk script ' + i + ' failed syntax check');
           });
-          if (!index.includes('id="prescriptionDeskFrame"') || !index.includes('src="./prescription-desk.html?v=68"')) throw new Error('Prescription desk is not embedded in the main Prescriptions section');
+          if (!index.includes('id="prescriptionDeskFrame"') || !index.includes('src="./prescription-desk.html?v=69"')) throw new Error('Prescription desk is not embedded in the main Prescriptions section');
           if (!modules.includes('async function renderPrescriptions()') || !modules.includes('prescriptionDeskFrame')) throw new Error('Prescription module integration is missing');
-          if (!sw.includes('"./prescription-desk.html?v=68"')) throw new Error('Prescription desk is not precached for offline use');
+          if (!sw.includes('"./prescription-desk.html?v=69"')) throw new Error('Prescription desk is not precached for offline use');
           const mainVersion = Number((index.match(/indexedDB[.]open[(]["']PersonalMedicalSuite["'], *([0-9]+)/) || [])[1]);
           const moduleVersion = Number((modules.match(/DB_VERSION *= *([0-9]+)/) || [])[1]);
           if (!mainVersion || mainVersion !== moduleVersion) throw new Error('IndexedDB version mismatch: main=' + mainVersion + ', modules=' + moduleVersion);
