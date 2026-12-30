@@ -1,7 +1,7 @@
 (()=>{
 "use strict";
 const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
-const SW_CACHE_NAME="medical-suite-v140";
+const SW_CACHE_NAME="medical-suite-v141";
 let lastAppointmentNotice="";
 let ready=false, activePatient=null, signalDbReady;
 const dbReady=new Promise(resolve=>{signalDbReady=resolve});
