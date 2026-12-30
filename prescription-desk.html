@@ -142,7 +142,7 @@ input[type="date"],input[type="time"],input[type="datetime-local"]{box-sizing:bo
 header{background:linear-gradient(105deg,var(--sidebar) 0%,color-mix(in srgb,var(--accent) 13%,var(--sidebar)) 100%);border-bottom-color:color-mix(in srgb,var(--accent) 42%,var(--line))}
 nav{background:linear-gradient(100deg,var(--sidebar),color-mix(in srgb,var(--accent) 9%,var(--sidebar)))}
 html body nav#menu>button[aria-current="page"]{background:var(--teal-gradient);border-color:var(--accent);color:#062026;box-shadow:var(--teal-glow)}
-html body nav#menu>button:hover:not([aria-current="page"]){background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 20%,var(--panel2)),var(--panel2))}
+/* No hover background on menu tabs: prevents sticky iPad Safari hover colors. */
 button.primary,.primary,.btn-primary{background:var(--teal-gradient);border-color:var(--accent);color:#062026;box-shadow:var(--teal-glow)}
 button.primary:hover,.primary:hover,.btn-primary:hover{filter:brightness(1.08)}
 
