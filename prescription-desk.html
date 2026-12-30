@@ -120,7 +120,6 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 <nav id="menu" aria-label="Prescription Desk menu">
  <button type="button" data-desk-page="New Prescription" aria-current="page">New Prescription</button>
  <button type="button" data-desk-page="All Prescriptions">All Prescriptions</button>
- <button type="button" data-desk-page="Saved Prescriptions">Saved Prescriptions</button>
  <button type="button" data-desk-page="Templates">Templates</button>
  <button type="button" id="othersToggle" aria-expanded="false" aria-controls="othersMenu">Others</button>
  <div id="othersMenu" role="group" aria-label="Other Prescription Desk screens" hidden>
@@ -1061,8 +1060,7 @@ $('savedSearch').oninput = () => drawRecords(true);
 records.hidden = head.hidden = true;
 const pages = {
   'New Prescription': () => { closePage(); renderTemplatePanel(); },
-  'All Prescriptions': () => { $('savedSearch').hidden = true; drawRecords(false); records.hidden = false; show('All Prescriptions', records); },
-  'Saved Prescriptions': () => { $('savedSearch').hidden = false; drawRecords(true); records.hidden = false; show('Saved Prescriptions', records); },
+  'All Prescriptions': () => { $('savedSearch').hidden = false; $('savedSearch').value=''; drawRecords(true); records.hidden = false; show('All Prescriptions', records); },
   'Drug Database': openDrugDatabase,
   'Templates': openTemplateManager,
   'Appointments': () => {
@@ -1084,10 +1082,12 @@ const pages = {
 // The two newer editors are the active implementations; keep all existing screen actions.
 pages['Edit Header']=openHeaderEditor;
 pages['Page Setup']=openPageSetup;
-const primaryMenuPages=['New Prescription','All Prescriptions','Saved Prescriptions','Templates'];
+const primaryMenuPages=['New Prescription','All Prescriptions','Templates'];
 const othersMenu=$('othersMenu'),othersToggle=$('othersToggle'),menu=$('menu');
+const knownOtherPages=Object.keys(pages).filter(page=>!['New Prescription','All Prescriptions','Templates'].includes(page));
+knownOtherPages.forEach(page=>{if(!othersMenu.querySelector('[data-desk-page="'+page+'"]'))othersMenu.append(el('button',{type:'button',textContent:page,'data-desk-page':page}))});
 const setActiveMenu=page=>{
- const isOther=['Drug Database','Appointments','Payments','Edit Header','Page Setup','SMS'].includes(page);
+ const isOther=!['New Prescription','All Prescriptions','Templates'].includes(page);
  menu.querySelectorAll('[data-desk-page]').forEach(button=>{
   const active=button.dataset.deskPage===page;
   if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
@@ -1120,7 +1120,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeOthers(
 const originalShow=show;
 show=function(title,...nodes){
  originalShow(title,...nodes);
- const menuPage=['All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header'].includes(title)?title:(title.startsWith('Page Setup')?'Page Setup':'New Prescription');
+ const menuPage=['All Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','SMS'].includes(title)?title:(title.startsWith('Page Setup')?'Page Setup':'New Prescription');
  setActiveMenu(menuPage);
 };
 const originalClosePage=closePage;
