@@ -1071,7 +1071,7 @@ const pages = {
   'All Prescriptions': () => { $('savedSearch').hidden = false; $('savedSearch').value=''; drawRecords(true); records.hidden = false; show('All Prescriptions', records); },
   'Drug Database': openDrugDatabase,
   'Templates': openTemplateManager,
-  'Edit Page': () => window.openEditPage(),
+  'Edit Page': () => { try { if (typeof window.openEditPage !== 'function') throw new Error('Edit Page editor did not initialize.'); window.openEditPage(); } catch (error) { console.error('Edit Page failed to open:', error); const notice=el('p',{className:'notice',textContent:'Edit Page খুলতে সমস্যা: '+(error?.message||String(error))}); show('Edit Page',notice); } },
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
 // One unified page editor replaces the separate Header and Page Setup screens.
