@@ -1070,14 +1070,6 @@ const pages = {
   'All Prescriptions': () => { $('savedSearch').hidden = false; $('savedSearch').value=''; drawRecords(true); records.hidden = false; show('All Prescriptions', records); },
   'Drug Database': openDrugDatabase,
   'Templates': openTemplateManager,
-  'Appointments': () => {
-    const t = el('textarea', { value:load('rx-appt', ''), placeholder:'তারিখ, সময়, নাম, মোবাইল' });
-    t.oninput = () => store('rx-appt', t.value); show('Appointments', t);
-  },
-  'Payments': () => {
-    const all = load('rx-records', []), sum = r => r.reduce((n,x) => n + (+x.fee || 0), 0);
-    show('Payments', el('p', { textContent:`আজ: ${sum(all.filter(r => r.date === today()))} টাকা | মোট: ${sum(all)} টাকা` }));
-  },
   'Edit Header': () => { head.hidden = false; show('Edit Header', head); },
   'Page Setup': () => {
     const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
