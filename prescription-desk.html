@@ -77,6 +77,9 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 
 .rx-header-editor .rx-rich-section{background:var(--panel);padding:10px}.rx-rich-toolbar{display:flex;flex-wrap:wrap;gap:5px;position:sticky;top:0;z-index:5;background:var(--panel);padding:6px;border:1px solid var(--line);border-radius:8px}.rx-rich-toolbar button{min-height:40px;min-width:40px;padding:6px;font-size:13px}.rx-rich-toolbar select{width:auto;min-width:100px;max-width:155px}.rx-color-tool{display:flex;align-items:center;gap:4px;font-size:11px}.rx-color-tool input{width:38px;height:38px;padding:2px}.rx-rich-area{min-height:135px;padding:12px;background:#fff;color:#111;white-space:pre-wrap;border:1px solid #aab4c0;border-radius:8px;overflow:auto;white-space:normal}.rx-rich-area table{width:100%;border-collapse:collapse}.rx-rich-area td{padding:5px}.rx-header-preview{display:block;width:100%;min-width:0;max-width:100%;min-height:300px;max-height:75vh;overflow:auto;box-sizing:border-box;background:var(--panel2);padding:12px;border:1px solid var(--line);border-radius:8px;position:relative;contain:layout paint}.rx-header-preview-page{display:block;width:100%;max-width:none;min-width:0;box-sizing:border-box;margin:0 auto;position:relative;flex:none}.rx-header-preview-page .rxs{box-sizing:border-box;max-width:none;flex:none}.rx-logo-controls{padding:10px}.rx-logo-drag{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:170px;width:max-content;padding:8px 14px;border:2px dashed var(--accent);border-radius:8px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ew-resize;color:var(--accent);font-weight:650}.rx-logo-wrap{margin-bottom:4px}.rx-rich-output{white-space:pre-wrap;overflow-wrap:anywhere}.rx-rich-output table{width:100%;border-collapse:collapse}.rx-rich-output td,.rx-rich-output th{padding:2px 4px;vertical-align:top}.rx-header-doctor{font-weight:700;text-align:center;margin:2px 0}.rx-header-meta{margin-top:3px;text-align:center}.rxs .head{padding:5px}.rxs .footer{padding:5px}.rxs .rx-rich-output *{max-width:100%}
 @media print{.rxs,.rxs *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rxs .head,.rxs .footer{color:#111;background:#fff}.rxs .rx-rich-output{color:inherit}}
+
+.rx-patient-layout-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.rx-patient-layout-item{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--panel2);display:grid;gap:5px}.rx-patient-item-top{display:flex;align-items:center;gap:7px;min-width:0}.rx-patient-item-top strong{flex:1;min-width:0;font-size:13px}.rx-patient-drag,.rx-patient-width-grip{touch-action:none;user-select:none;-webkit-user-select:none;min-width:42px;min-height:42px;padding:5px}.rx-patient-width-label{display:flex;align-items:center;gap:8px}.rx-patient-width{max-width:90px}.rx-patient-editable{min-height:38px;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#111;overflow-wrap:anywhere}.rx-patient-editable:empty:before{content:attr(data-placeholder);color:#888}.rxs .patient-details{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1.5mm 2mm;width:100%;align-content:start}.rxs .patient-detail{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;white-space:normal;line-height:1.35}.rxs .patient-detail-label,.rxs .patient-detail-value{overflow-wrap:anywhere;white-space:normal}.rxs .patient-detail-value{font-weight:400}
+@media(max-width:560px){.rx-patient-layout-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1105,10 +1108,88 @@ function cleanHeaderHTML(input){
  };
  clean(root);return root.innerHTML;
 }
+const PATIENT_DETAIL_DEFS=[
+ {key:'name',label:'Name',required:true},{key:'age',label:'Age',required:true},{key:'sex',label:'Gender',required:true},
+ {key:'date',label:'Date',required:true},{key:'reg',label:'Registration No.',required:true},{key:'visit',label:'Visit No.',required:true},
+ {key:'mobile',label:'Mobile'},{key:'address',label:'Address'}
+];
+const defaultPatientLayout=()=>PATIENT_DETAIL_DEFS.map((d,i)=>({key:d.key,labelHtml:d.label,valueHtml:'',span:d.key==='name'?4:d.key==='address'?8:2,order:i}));
+function getPatientLayout(){
+ const saved=load('rx-patient-layout',null),base=defaultPatientLayout();
+ if(!Array.isArray(saved))return base;
+ const byKey=new Map(saved.filter(x=>x&&PATIENT_DETAIL_DEFS.some(d=>d.key===x.key)).map(x=>[x.key,x]));
+ return base.map((d,i)=>{const x=byKey.get(d.key)||d;return {...d,labelHtml:cleanHeaderHTML(x.labelHtml||d.label),valueHtml:cleanHeaderHTML(x.valueHtml||''),span:Math.max(1,Math.min(12,Number(x.span)||d.span)),order:Number.isFinite(Number(x.order))?Number(x.order):i}}).sort((a,b)=>a.order-b.order).map((x,i)=>({...x,order:i}));
+}
+function patientDetailValue(key){
+ const raw=String($(key)?.value||'').trim();
+ if(key==='date'&&raw){const d=new Date(raw+'T00:00:00');return Number.isNaN(d.getTime())?raw:d.toLocaleDateString(undefined,{year:'numeric',month:'2-digit',day:'2-digit'})}
+ return raw;
+}
+function buildPatientDetails(config){
+ const grid=el('div',{className:'patient-details'});
+ const items=(config||getPatientLayout()).slice().sort((a,b)=>a.order-b.order);
+ items.forEach(item=>{
+  const def=PATIENT_DETAIL_DEFS.find(x=>x.key===item.key);if(!def)return;
+  const value=patientDetailValue(item.key);if(!def.required&&!value)return;
+  const cell=el('div',{className:'patient-detail','data-patient-detail':item.key});
+  cell.style.gridColumn='span '+Math.max(1,Math.min(12,Number(item.span)||1));
+  const label=el('span',{className:'patient-detail-label'});label.innerHTML=cleanHeaderHTML(item.labelHtml||def.label);
+  const val=el('span',{className:'patient-detail-value'});if(item.valueHtml)val.innerHTML=cleanHeaderHTML(item.valueHtml);else val.textContent=value;
+  if(item.valueHtml){val.querySelectorAll('*').forEach(n=>{});if(value)val.append(document.createTextNode(value));}
+  cell.append(label,document.createTextNode(' '),val);grid.append(cell);
+ });
+ return grid;
+}
+function openPatientDetailsEditor(draft,renderPreview,status){
+ const section=el('section',{className:'rx-rich-section stack rx-patient-layout-editor'}),heading=el('h3',{textContent:'Patient Details'});
+ const help=el('p',{className:'subtle',textContent:'Drag the handle to reorder. Drag the right grip or edit Width (1–12 grid columns). Empty optional details are hidden automatically. Required details always print.'});
+ const toolbar=el('div',{className:'rx-rich-toolbar'}),list=el('div',{className:'rx-patient-layout-list'});
+ let active=null,savedRange=null,dragKey=null,widthDrag=null;
+ const remember=()=>{const sel=getSelection();if(sel&&sel.rangeCount&&active&&active.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange()};
+ const restore=()=>{if(!active)return;active.focus();if(savedRange&&active.contains(savedRange.commonAncestorContainer)){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}};
+ const command=(cmd,value)=>{restore();document.execCommand(cmd,false,value??null);remember();active?.dispatchEvent(new Event('input',{bubbles:true}))};
+ const tool=(label,cmd)=>{const b=el('button',{type:'button',textContent:label,title:cmd});b.onpointerdown=e=>{e.preventDefault();remember()};b.onclick=()=>command(cmd);toolbar.append(b)};
+ tool('B','bold');tool('I','italic');tool('U','underline');
+ const select=(label,opts,fn)=>{const x=el('select');x.setAttribute('aria-label',label);x.append(new Option(label,''));opts.forEach(([t,v])=>x.append(new Option(t,v)));x.onpointerdown=remember;x.onchange=()=>{if(x.value){restore();fn(x.value);remember();active?.dispatchEvent(new Event('input',{bubbles:true}));x.value=''}};toolbar.append(x)};
+ select('Font family',[['Arial','Arial'],['Times New Roman','Times New Roman'],['Georgia','Georgia'],['Verdana','Verdana'],['Courier New','Courier New'],['Noto Sans Bengali','Noto Sans Bengali']],v=>command('fontName',v));
+ select('Font size',[['Small','2'],['Normal','3'],['Large','5'],['Very large','6']],v=>command('fontSize',v));
+ const color=el('input',{type:'color',value:'#111111'});color.title='Text colour';color.onpointerdown=remember;color.oninput=()=>command('foreColor',color.value);toolbar.append(color);
+ tool('Left','justifyLeft');tool('Centre','justifyCenter');tool('Right','justifyRight');tool('Justify','justifyFull');
+ const editors=new Map();
+ const draw=()=>{
+  list.replaceChildren();editors.clear();
+  draft.patientLayout.slice().sort((a,b)=>a.order-b.order).forEach(item=>{
+   const def=PATIENT_DETAIL_DEFS.find(d=>d.key===item.key);if(!def)return;
+   const card=el('div',{className:'rx-patient-layout-item'});card.dataset.key=item.key;card.style.gridColumn='span '+item.span;
+   const grip=el('button',{type:'button',className:'rx-patient-drag',textContent:'☷',title:'Drag to reorder'});grip.setAttribute('aria-label','Drag '+def.label+' to reorder');
+   const name=el('strong',{textContent:def.label+(def.required?' · Required':' · Optional')});
+   const labelEditor=el('div',{className:'rx-patient-editable',contentEditable:'true'});labelEditor.innerHTML=cleanHeaderHTML(item.labelHtml||def.label);labelEditor.setAttribute('aria-label',def.label+' label formatting');
+   const valueEditor=el('div',{className:'rx-patient-editable',contentEditable:'true'});valueEditor.innerHTML=cleanHeaderHTML(item.valueHtml||'');valueEditor.dataset.placeholder='Value style (select text, then format)';
+   [labelEditor,valueEditor].forEach(ed=>{ed.addEventListener('focus',()=>{active=ed;remember()});ed.addEventListener('keyup',remember);ed.addEventListener('mouseup',remember);ed.addEventListener('input',()=>{item[ed===labelEditor?'labelHtml':'valueHtml']=cleanHeaderHTML(ed.innerHTML);renderPreview()})});
+   const width=el('input',{type:'number',min:'1',max:'12',step:'1',value:String(item.span)});width.className='rx-patient-width';width.setAttribute('aria-label',def.label+' width in grid columns');
+   width.oninput=()=>{const n=Math.max(1,Math.min(12,Math.round(Number(width.value)||1)));item.span=n;width.value=String(n);card.style.gridColumn='span '+n;renderPreview()};
+   const resize=el('button',{type:'button',className:'rx-patient-width-grip',textContent:'↔',title:'Drag to change width'});resize.dataset.resize='true';
+   const top=el('div',{className:'rx-patient-item-top'});top.append(grip,name,resize);
+   const widthLabel=el('label',{className:'rx-patient-width-label',textContent:'Width (1–12)'});widthLabel.append(width);
+   card.append(top,el('small',{textContent:'Label'}),labelEditor,el('small',{textContent:'Value style (formatting applies to the value printed from the patient field)'}),valueEditor,widthLabel);
+   list.append(card);editors.set(item.key,{labelEditor,valueEditor,width,card});
+   grip.addEventListener('pointerdown',e=>{e.preventDefault();dragKey=item.key;try{grip.setPointerCapture(e.pointerId)}catch(_){}});
+   grip.addEventListener('pointermove',e=>{if(!dragKey||dragKey!==item.key)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.rx-patient-layout-item');if(!target||target===card)return;const rect=target.getBoundingClientRect();list.insertBefore(card,e.clientY<rect.top+rect.height/2?target:target.nextSibling)});
+   const finish=()=>{if(dragKey!==item.key)return;dragKey=null;[...list.children].forEach((node,i)=>{const found=draft.patientLayout.find(x=>x.key===node.dataset.key);if(found)found.order=i});renderPreview()};
+   grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish);
+   resize.addEventListener('pointerdown',e=>{e.preventDefault();widthDrag={key:item.key,x:e.clientX,span:item.span};try{resize.setPointerCapture(e.pointerId)}catch(_){}});
+   resize.addEventListener('pointermove',e=>{if(!widthDrag||widthDrag.key!==item.key)return;const col=Math.max(20,list.clientWidth/12),span=Math.max(1,Math.min(12,Math.round(widthDrag.span+(e.clientX-widthDrag.x)/col)));item.span=span;width.value=String(span);card.style.gridColumn='span '+span;renderPreview()});
+   const end=()=>{if(widthDrag?.key===item.key)widthDrag=null};resize.addEventListener('pointerup',end);resize.addEventListener('pointercancel',end);
+  });
+ };
+ draw();section.append(heading,help,toolbar,list);
+ return {section,sync:()=>{draft.patientLayout=[...list.children].map((node,i)=>{const item=draft.patientLayout.find(x=>x.key===node.dataset.key);if(!item)return null;const ed=editors.get(item.key);return {...item,labelHtml:cleanHeaderHTML(ed.labelEditor.innerHTML),valueHtml:cleanHeaderHTML(ed.valueEditor.innerHTML),span:Math.max(1,Math.min(12,Number(ed.width.value)||item.span)),order:i}}).filter(Boolean)}};
+}
+
 function openHeaderEditor(){
  let editing=currentPad().id;
  const pads=getPads(),initial=currentPad();
- const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null};
+ const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null,patientLayout:getPatientLayout()};
  const root=el('div',{className:'stack rx-header-editor'});
  const title=el('h3',{textContent:'Rich Header & Footer Editor'});
  const status=el('p',{className:'subtle','aria-live':'polite'});
@@ -1161,10 +1242,11 @@ function openHeaderEditor(){
  logoDrag.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();logoSize.value=Math.max(1,Math.min(100,(Number(logoSize.value)||24)+(e.key==='ArrowRight'?1:-1)));render()});
  logoSection.append(logoDrag);
  const previewTitle=el('h3',{textContent:'Live Page Preview'}),previewWrap=el('div',{className:'rx-header-preview'}),preview=el('div',{className:'rx-header-preview-page'});
+ const patientEditor=openPatientDetailsEditor(draft,()=>render(),status);
  const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),cancel=el('button',{type:'button',textContent:'Cancel'});
  actions.append(save,cancel);
  const padList=el('div',{className:'stack rx-pad-list'});
- const syncDraft=()=>{draft.name=name.value;draft.doctor=doctor.value;draft.address=address.value;draft.phone=phone.value;draft.header=cleanHeaderHTML(header.area.innerHTML);draft.footer=cleanHeaderHTML(footer.area.innerHTML);draft.logo=draft.logo?{...draft.logo,width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value}:null};
+ const syncDraft=()=>{patientEditor.sync();draft.name=name.value;draft.doctor=doctor.value;draft.address=address.value;draft.phone=phone.value;draft.header=cleanHeaderHTML(header.area.innerHTML);draft.footer=cleanHeaderHTML(footer.area.innerHTML);draft.logo=draft.logo?{...draft.logo,width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value}:null};
  const render=()=>{
   syncDraft();preview.replaceChildren();
   const layout=getLayout(),sheet=buildSheet(false,layout,false,draft);
@@ -1226,19 +1308,19 @@ function openHeaderEditor(){
   if(idx<0)next.push({...draft});else next[idx]={...draft};
   if(draft.isDefault)next=next.map(p=>({...p,isDefault:p.id===editing}));
   if(!next.some(p=>p.isDefault))next[0].isDefault=true;
-  if(store('rx-pads',next)){fillPadSelect(editing);status.textContent='Saved successfully on this device.';drawPadList();$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'')}
+  if(store('rx-pads',next)&&store('rx-patient-layout',draft.patientLayout)){fillPadSelect(editing);status.textContent='Header and patient layout saved on this device.';drawPadList();$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'')}
   else status.textContent='Save failed. Your previous saved header is unchanged.';
  };
  cancel.onclick=()=>{const saved=getPads().find(p=>p.id===editing)||defaultPad();selectPad(saved);status.textContent='Unsaved changes discarded.'};
  const drawPadList=()=>{padList.replaceChildren(...getPads().map(p=>{const row=el('div',{className:'row'});row.append(el('strong',{textContent:p.name+(p.isDefault?' · Default':'')}),el('button',{type:'button',textContent:'Edit',onclick:()=>selectPad(p)}));return row}))};
  selectPad(initial);drawPadList();
- root.append(title,el('div',{className:'row'}),selector,newButton,fields,header.section,footer.section,logoSection,previewTitle,previewWrap,actions,status,padList,deleteButton,defaultButton);
+ root.append(title,el('div',{className:'row'}),selector,newButton,fields,header.section,footer.section,logoSection,patientEditor.section,previewTitle,previewWrap,actions,status,padList,deleteButton,defaultButton);
  previewWrap.append(preview);show('Edit Header',root);requestAnimationFrame(()=>render());
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>render());observer.observe(previewWrap);root._previewObserver=observer;}
 }
 function layoutCopy(source){return {...getLayout(),...(source||{})};}
 function makeResizeHandle(key,edge){const h=el('div',{className:'rx-resize-handle '+edge,'aria-label':'Resize '+key,role:'slider'});h.dataset.resizeKey=key;h.dataset.resizeEdge=edge;h.tabIndex=0;return h;}
-function buildSheet(noHead,layoutOverride,interactive,padOverride){
+function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutOverride){
  calc();const L=layoutCopy(layoutOverride),pad=padOverride||currentPad(),cm=v=>Math.max(0.5,Number(v)||0)+'cm',val=id=>String($(id)?.value||'').trim();
  const box=(cls,w,h,txt)=>{const d=el('div',{className:'b '+cls});if(txt!==undefined&&txt!==null)d.textContent=txt;d.style.width=cm(L[w]);d.style.minHeight=cm(L[h]);d.dataset.widthKey=w;d.dataset.heightKey=h;if(interactive)d.append(makeResizeHandle(w,'e'),makeResizeHandle(h,'s'),makeResizeHandle(w+'|'+h,'se'));return d;};
  const addText=(p,label,text)=>{if(!text)return;const d=el('div',{className:'rx-line'});d.append(el('b',{textContent:label+': '}),document.createTextNode(text));p.append(d)};
@@ -1250,10 +1332,7 @@ function buildSheet(noHead,layoutOverride,interactive,padOverride){
   const rich=el('div',{className:'rx-rich-output'});rich.innerHTML=cleanHeaderHTML(pad.header||'');head.append(rich);
   const meta=[pad.address,pad.phone].filter(Boolean).join(' · ');if(meta){const m=el('div',{className:'rx-header-meta',textContent:meta});head.append(m)}
  }
- const patient=box('pt box','patientWidth','patientHeight'),pleft=el('div',{className:'rx-patient-left'}),pright=el('div',{className:'rx-patient-right'});
- const ageSex=[val('age'),val('sex')].filter(Boolean).join(' · ');
- pleft.textContent=[val('name')?'Name: '+val('name'):'',ageSex?'Age: '+ageSex:'',val('mobile')?'Mobile: '+val('mobile'):'',val('address')?'Address: '+val('address'):''].filter(Boolean).join('\n');
- pright.textContent=[val('date')?'Date: '+val('date'):'',val('reg')?'Reg: '+val('reg'):'',val('visit')?'Visit: '+val('visit'):''].filter(Boolean).join('\n');patient.append(pleft,pright);
+ const patient=box('pt box','patientWidth','patientHeight');patient.append(buildPatientDetails(patientLayoutOverride||getPatientLayout()));
  const left=box('box clinical','clinicalWidth','clinicalHeight');
  addText(left,'Diagnosis',val('dx'));addText(left,'C/C',val('cc'));addText(left,'O/E',val('oe'));addText(left,'Investigations',val('ix'));addText(left,'Drug history',val('dh'));
  addText(left,'Past history',val('past'));addText(left,'Present history',val('present'));addText(left,'Note for Patient',val('patientNote'));
