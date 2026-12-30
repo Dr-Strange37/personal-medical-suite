@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v148";
+const CACHE_VERSION = "v149";
 const CACHE_NAME = `medical-suite-${CACHE_VERSION}`;
 const APP_FILES = [
   "./",
