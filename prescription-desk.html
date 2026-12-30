@@ -1224,7 +1224,7 @@ function buildPatientDetails(config,includeOptionalEmpty=false){
   const def=PATIENT_DETAIL_DEFS.find(x=>x.key===item.key);if(!def)return;
   const value=patientDetailValue(item.key);if(!def.required&&!value&&!includeOptionalEmpty)return;
   const cell=el('div',{className:'patient-detail','data-patient-detail':item.key});
-  const span=Math.max(1,Math.min(12,Number(item.span)||1));cell.style.gridColumn=item.column!==undefined&&item.column!==null?Math.max(1,Math.min(13-span,Number(item.column)||1))+' / span '+span:'span '+span;cell.style.left=(Number(item.x)||0)+'mm';cell.style.top=(Number(item.y)||0)+'mm';cell.style.height=Math.max(8,Number(item.height)||12)+'mm';
+  const span=Math.max(1,Math.min(12,Number(item.span)||1));cell.style.gridColumn=item.column!==undefined&&item.column!==null?Math.max(1,Math.min(13-span,Number(item.column)||1))+' / span '+span:'span '+span;cell.style.left=(Number(item.x)||0)+'mm';cell.style.top=(Number(item.y)||0)+'mm';cell.style.minHeight=Math.max(8,Number(item.height)||12)+'mm';cell.style.height=Math.max(8,Number(item.height)||12)+'mm';
   const label=el('span',{className:'patient-detail-label'});label.innerHTML=cleanHeaderHTML(item.labelHtml||def.label);
   const val=el('span',{className:'patient-detail-value'});if(item.valueHtml)val.innerHTML=patientValueHTML(item.valueHtml,value);else val.textContent=value;
   cell.append(label,document.createTextNode(' '),val);grid.append(cell);
@@ -1333,7 +1333,7 @@ function openHeaderEditor(){
     const done=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Patient detail order changed · press Save.'}};grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
     const resizeGrip=el('button',{type:'button',className:'rx-patient-resize',textContent:'↔',title:'Drag to resize width'});resizeGrip.contentEditable='false';cell.append(resizeGrip);
     resizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,y:e.clientY,span:item.span,height:Number(item.height)||12,pointerId:e.pointerId};resizeGrip.setPointerCapture(e.pointerId)});
-    resizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();const col=Math.max(12,grid.getBoundingClientRect().width/12);item.span=Math.max(1,Math.min(12,Math.round(resize.span+(e.clientX-resize.x)/col)));item.height=Math.max(8,Math.min(80,Math.round((resize.height+(e.clientY-resize.y)/scale/pxPerMm)*10)/10));cell.style.gridColumn='span '+item.span;cell.style.height=item.height+'mm'});
+    resizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();const col=Math.max(12,grid.getBoundingClientRect().width/12);item.span=Math.max(1,Math.min(12,Math.round(resize.span+(e.clientX-resize.x)/col)));item.height=Math.max(8,Math.min(80,Math.round((resize.height+(e.clientY-resize.y)/scale/pxPerMm)*10)/10));cell.style.gridColumn='span '+item.span;cell.style.minHeight=item.height+'mm';cell.style.height=item.height+'mm'});
     const endResize=e=>{if(resize?.key===key&&resize.pointerId===e.pointerId){resize=null;status.textContent='Patient detail width changed · press Save.'}};resizeGrip.addEventListener('pointerup',endResize);resizeGrip.addEventListener('pointercancel',endResize);
    });
   }
