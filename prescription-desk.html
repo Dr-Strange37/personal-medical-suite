@@ -1113,17 +1113,22 @@ const PATIENT_DETAIL_DEFS=[
  {key:'date',label:'Date',required:true},{key:'reg',label:'Registration No.',required:true},{key:'visit',label:'Visit No.',required:true},
  {key:'mobile',label:'Mobile'},{key:'address',label:'Address'}
 ];
-const defaultPatientLayout=()=>PATIENT_DETAIL_DEFS.map((d,i)=>({key:d.key,labelHtml:d.label,valueHtml:'',span:d.key==='name'?4:d.key==='address'?8:2,order:i}));
+const defaultPatientLayout=()=>PATIENT_DETAIL_DEFS.map((d,i)=>({key:d.key,labelHtml:d.label,valueHtml:'Value',span:d.key==='name'?4:d.key==='address'?8:2,order:i}));
 function getPatientLayout(){
  const saved=load('rx-patient-layout',null),base=defaultPatientLayout();
  if(!Array.isArray(saved))return base;
  const byKey=new Map(saved.filter(x=>x&&PATIENT_DETAIL_DEFS.some(d=>d.key===x.key)).map(x=>[x.key,x]));
- return base.map((d,i)=>{const x=byKey.get(d.key)||d;return {...d,labelHtml:cleanHeaderHTML(x.labelHtml||d.label),valueHtml:cleanHeaderHTML(x.valueHtml||''),span:Math.max(1,Math.min(12,Number(x.span)||d.span)),order:Number.isFinite(Number(x.order))?Number(x.order):i}}).sort((a,b)=>a.order-b.order).map((x,i)=>({...x,order:i}));
+ return base.map((d,i)=>{const x=byKey.get(d.key)||d;return {...d,labelHtml:cleanHeaderHTML(x.labelHtml||d.label),valueHtml:cleanHeaderHTML(x.valueHtml||'Value'),span:Math.max(1,Math.min(12,Number(x.span)||d.span)),order:Number.isFinite(Number(x.order))?Number(x.order):i}}).sort((a,b)=>a.order-b.order).map((x,i)=>({...x,order:i}));
 }
 function patientDetailValue(key){
  const raw=String($(key)?.value||'').trim();
  if(key==='date'&&raw){const d=new Date(raw+'T00:00:00');return Number.isNaN(d.getTime())?raw:d.toLocaleDateString(undefined,{year:'numeric',month:'2-digit',day:'2-digit'})}
  return raw;
+}
+function patientValueHTML(template,value){
+ const parsed=new DOMParser().parseFromString('<div>'+String(template||'Value')+'</div>','text/html'),root=parsed.body.firstElementChild;
+ let replaced=false;const walk=node=>[...node.childNodes].forEach(child=>{if(child.nodeType===Node.TEXT_NODE){if(!replaced&&child.textContent.trim()){child.textContent=value;replaced=true}else child.textContent=''}else walk(child)});
+ walk(root);if(!replaced)root.append(document.createTextNode(value));return root.innerHTML;
 }
 function buildPatientDetails(config){
  const grid=el('div',{className:'patient-details'});
@@ -1134,8 +1139,7 @@ function buildPatientDetails(config){
   const cell=el('div',{className:'patient-detail','data-patient-detail':item.key});
   cell.style.gridColumn='span '+Math.max(1,Math.min(12,Number(item.span)||1));
   const label=el('span',{className:'patient-detail-label'});label.innerHTML=cleanHeaderHTML(item.labelHtml||def.label);
-  const val=el('span',{className:'patient-detail-value'});if(item.valueHtml)val.innerHTML=cleanHeaderHTML(item.valueHtml);else val.textContent=value;
-  if(item.valueHtml){val.querySelectorAll('*').forEach(n=>{});if(value)val.append(document.createTextNode(value));}
+  const val=el('span',{className:'patient-detail-value'});if(item.valueHtml)val.innerHTML=patientValueHTML(item.valueHtml,value);else val.textContent=value;
   cell.append(label,document.createTextNode(' '),val);grid.append(cell);
  });
  return grid;
