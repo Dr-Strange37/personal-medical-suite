@@ -50,6 +50,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
  input,textarea,select{border:0;padding:0;min-height:0}
  textarea{field-sizing:content;resize:none}
  .empty{display:none}
+ #editor:empty{display:none}
 }
 </style>
 </head>
@@ -87,7 +88,6 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
    <label>Past history<textarea id="past"></textarea></label>
    <label>Present history<textarea id="present"></textarea></label>
    <label>Notes<textarea id="notes"></textarea></label>
-   <div class="row noprint">Print: <span><input type="checkbox" id="pp" checked> Past</span><span><input type="checkbox" id="pr" checked> Present</span><span><input type="checkbox" id="pn"> Notes</span><span><input type="checkbox" id="pe"> EDD</span></div>
    <div id="eddp"></div>
   </section>
 
@@ -390,8 +390,7 @@ function printRx(noHead) {
     const f = l.querySelector('input,textarea,select');
     l.classList.toggle('empty', !f.value);
   });
-  [['past','pp'],['present','pr'],['notes','pn']].forEach(([f,c]) => $(f).parentElement.classList.toggle('skip', !$(c).checked));
-  $('eddp').textContent = $('pe').checked ? ($('calc').textContent.match(/EDD: \S+/)?.[0] || '') : '';
+  $('eddp').textContent = $('calc').textContent.match(/EDD: \S+/)?.[0] || '';
   print();
 }
 $('print').onclick = () => { if (saveRx()) printRx(false); };
