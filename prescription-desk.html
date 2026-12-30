@@ -1305,8 +1305,8 @@ function openHeaderEditor(){
  Object.keys(DIM).forEach((key,i)=>{const input=el('input',{type:'number',step:'0.1',min:'0.5',max:'50'});pageInputs[key]=input;addPageField(LABELS[i]+' (cm)',input)});
  const syncPageInputs=()=>{paperInput.value=pageLayout.paper||'A4';marginInput.value=Number(pageLayout.margin||0);Object.keys(DIM).forEach(k=>pageInputs[k].value=Number(pageLayout[k]).toFixed(1))};
  syncPageInputs();
- const updatePageValue=(key,input,min,max)=>{const n=Number(input.value);if(input.value!==''&&Number.isFinite(n)&&n>=min&&n<=max){pageLayout[key]=n;render()}};
- paperInput.onchange=()=>{pageLayout.paper=paperInput.value;render()};
+ const updatePageValue=(key,input,min,max)=>{const n=Number(input.value);if(input.value!==''&&Number.isFinite(n)&&n>=min&&n<=max){sync();pageLayout[key]=n;render()}};
+ paperInput.onchange=()=>{sync();pageLayout.paper=paperInput.value;render()};
  marginInput.oninput=()=>updatePageValue('margin',marginInput,0,30);
  Object.keys(DIM).forEach(k=>pageInputs[k].oninput=()=>updatePageValue(k,pageInputs[k],0.5,50));
  pageSettings.append(pageSummary,pageGrid);
