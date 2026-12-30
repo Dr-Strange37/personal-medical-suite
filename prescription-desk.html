@@ -1284,7 +1284,7 @@ function openHeaderEditor(){
  const button=(label,title,fn)=>{const b=el('button',{type:'button',textContent:label,title});b.onclick=fn;toolbar.append(b);return b};
  const remember=()=>{const s=getSelection();if(s&&s.rangeCount&&active&&active.contains(s.anchorNode))savedRange=s.getRangeAt(0).cloneRange()};
  const restore=()=>{if(!active)return;active.focus({preventScroll:true});if(savedRange&&active.contains(savedRange.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(savedRange)}};
- const run=(cmd,value=null)=>{if(!active)return;restore();document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,value);remember();active.dispatchEvent(new Event('input',{bubbles:true}))};
+ const run=(cmd,value=null)=>{if(pickedArea){const node=areaNode(pickedArea);if(!node)return;const toggle=(prop,on)=>node.style[prop]=node.style[prop]===on?'':on;if(cmd==='bold')toggle('fontWeight','bold');else if(cmd==='italic')toggle('fontStyle','italic');else if(cmd==='underline')toggle('textDecoration','underline');else if(cmd==='fontName')node.style.fontFamily=value;else if(cmd==='fontSize')node.style.fontSize=({'2':'0.8em','3':'1em','5':'1.3em','6':'1.7em','7':'2.2em'}[value]||value);else if(cmd==='foreColor')node.style.color=value;else if(cmd.startsWith('justify'))node.style.textAlign=cmd.slice(7).toLowerCase();saveArea(pickedArea,node);status.textContent='Column formatting changed · press Save.';return}if(!active)return;restore();document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,value);remember();active.dispatchEvent(new Event('input',{bubbles:true}))};
  const keep=()=>remember();
  [font,size].forEach(x=>{x.onpointerdown=keep;x.onchange=()=>{if(x.value)run(x===font?'fontName':'fontSize',x.value);x.value=''};toolbar.append(x)});
  ['B','I','U'].forEach((v,i)=>button(v,['Bold','Italic','Underline'][i],()=>run(['bold','italic','underline'][i])));
@@ -1480,6 +1480,7 @@ function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutO
  }
  addText(right,'পরবর্তী সাক্ষাৎ',val('follow'));
  const cols=el('div',{className:'cols'});cols.append(left,right);
+ const areas=pad.pageAreas||{};[[left,'left'],[right,'right'],[right.firstElementChild,'mark']].forEach(([node,key])=>{if(node&&areas[key])Object.assign(node.style,areas[key])});
  const footer=box('head footer','footerWidth','footerHeight','');const richFooter=el('div',{className:'rx-rich-output','data-header-block':'footer'});richFooter.innerHTML=cleanHeaderHTML(pad.footer||'');const fp=pad.headerPositions?.footer||{};richFooter.style.position='relative';richFooter.style.left=(Number(fp.x)||0)+'mm';richFooter.style.top=(Number(fp.y)||0)+'mm';if(Number(fp.width)>0)richFooter.style.width=fp.width+'mm';footer.append(richFooter);sheet.append(head,patient,cols,footer);
  if(interactive)sheet.append(makeResizeHandle('pageWidth|pageHeight','page-corner'));
  const st=el('style');st.textContent='@page{size:'+L.paper+';margin:'+Number(L.margin||0)+'mm}';sheet.append(st);return sheet;
