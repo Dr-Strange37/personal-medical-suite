@@ -14,9 +14,9 @@
   ],
   "icons": [
     {
-      "src": "./assets/shifa-mark.svg?v=141",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./assets/shifa-mark.jpg",
+      "sizes": "256x256",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ]
