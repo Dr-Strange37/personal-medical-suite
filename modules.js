@@ -179,7 +179,7 @@ async function renderPrescriptions(){
   frame=node("iframe","");
   frame.id="prescriptionDeskFrame";
   frame.title="প্রেসক্রিপশন ডেস্ক";
-  frame.src="./prescription-desk.html?v=89";
+  frame.src="./prescription-desk.html?v=90";
   frame.loading="eager";
   frame.style.cssText="display:block;width:100%;height:calc(100vh - 90px);min-height:850px;border:0;background:transparent";
   section.replaceChildren(frame);
