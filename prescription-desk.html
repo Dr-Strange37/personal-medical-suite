@@ -763,7 +763,21 @@ $('editor').onkeyup=saveEditorSelection;
 $('editor').onmouseup=saveEditorSelection;
 $('editor').oninput=saveEditorSelection;
 $('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
-$('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
+let uploadedImageObjectUrls=[];
+function clearUploadedImagePreviews(){
+ uploadedImageObjectUrls.forEach(url=>URL.revokeObjectURL(url));
+ uploadedImageObjectUrls=[];
+}
+$('up').onchange = e => {
+ clearUploadedImagePreviews();
+ const previews=[...e.target.files].map(f=>{
+  const url=URL.createObjectURL(f);
+  uploadedImageObjectUrls.push(url);
+  return el('img',{src:url,alt:f.name});
+ });
+ $('files').replaceChildren(...previews);
+};
+window.addEventListener('pagehide',clearUploadedImagePreviews,{once:true});
 
 // Templates: type-specific readers, right-side quick panel and six-tab manager.
 const TEMPLATE_TYPES=[['treat','Treatment'],['drug','Drug'],['cc','C/C (Chief Complaint)'],['oe','O/E'],['ix','Investigation'],['advice','Advice']];
