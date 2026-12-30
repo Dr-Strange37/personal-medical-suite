@@ -1339,8 +1339,9 @@ function openHeaderEditor(){
  const sync=()=>{
   draft.name=chamberName.value.trim();draft.headerPositions={...(draft.headerPositions||{})};
   if(previewSheet){
+   const cleanBlock=node=>{if(!node)return '';const clone=node.cloneNode(true);clone.querySelectorAll('.rx-move-handle,.rx-block-resize').forEach(x=>x.remove());return cleanHeaderHTML(clone.innerHTML)};
    const head=previewSheet.querySelector('.head:not(.footer)');
-   if(head){const cleanBlock=node=>{if(!node)return '';const clone=node.cloneNode(true);clone.querySelectorAll('.rx-move-handle,.rx-block-resize').forEach(x=>x.remove());return cleanHeaderHTML(clone.innerHTML)};draft.doctor=cleanBlock(head.querySelector('.rx-header-doctor'));draft.header=cleanBlock(head.querySelector('.rx-rich-output'));const meta=head.querySelector('.rx-header-meta')?.innerText||'';const parts=meta.split(' · ');draft.address=parts[0]||'';draft.phone=parts.slice(1).join(' · ');draft.metaHtml=cleanBlock(head.querySelector('.rx-header-meta'))}
+   if(head){draft.doctor=cleanBlock(head.querySelector('.rx-header-doctor'));draft.header=cleanBlock(head.querySelector('.rx-rich-output'));const metaNode=head.querySelector('.rx-header-meta'),metaClone=metaNode?.cloneNode(true);metaClone?.querySelectorAll('.rx-move-handle,.rx-block-resize').forEach(x=>x.remove());const meta=metaClone?.innerText||'';const parts=meta.split(' · ');draft.address=parts[0]||'';draft.phone=parts.slice(1).join(' · ');draft.metaHtml=cleanBlock(metaNode)}
    draft.footer=cleanBlock(previewSheet.querySelector('.footer .rx-rich-output'));
    const logo=previewSheet.querySelector('.rx-logo-wrap img');if(logo&&draft.logo)draft.logo.width=Math.max(1,Math.min(100,parseFloat(logo.style.width)||draft.logo.width||24));
    previewSheet.querySelectorAll('[data-header-block]').forEach(node=>{const key=node.dataset.headerBlock,p=draft.headerPositions[key]||{x:0,y:0};p.x=parseFloat(node.style.left)||0;p.y=parseFloat(node.style.top)||0;p.width=parseFloat(node.style.width)||p.width||0;draft.headerPositions[key]=p});
