@@ -1,11 +1,11 @@
-const CACHE_NAME = "medical-suite-v117";
+const CACHE_NAME = "medical-suite-v118";
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
   "./sw.js",
-  "./modules.js?v=113",
-  "./prescription-desk.html?v=61",
+  "./modules.js?v=114",
+  "./prescription-desk.html?v=62",
   "./assets/shifa-mark.svg"
 ];
 
