@@ -168,7 +168,8 @@ function drawMeds() {
   const existing=new Map([...editor.querySelectorAll('[data-rx-medication]')].map(line=>[Number(line.dataset.rxMedication),line]));
   meds.forEach((m,index)=>{
     let line=existing.get(index);
-    if(!line){
+    const isNewLine=!line;
+    if(isNewLine){
       line=document.createElement('p');
       line.dataset.rxMedication=String(index);
       line.style.cssText='display:block;margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
@@ -184,7 +185,7 @@ function drawMeds() {
     number.textContent=banglaDigits(index+1)+'. ';
     let text=line.querySelector('[data-rx-medication-text]');
     if(!text){
-      const oldText=(line.textContent||'').replace((index+1)+'. ','').replace('মুছুন','').trim()||m;
+      const oldText=isNewLine?String(m||''):(line.textContent||'').replace(/^[০-৯0-9]+\.\s*/,'').replace('মুছুন','').trim()||String(m||'');
       line.replaceChildren(number);
       text=document.createElement('span');
       text.dataset.rxMedicationText='true';
