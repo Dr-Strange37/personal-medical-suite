@@ -1,7 +1,7 @@
 (()=>{
 "use strict";
 const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
-const SW_CACHE_NAME="medical-suite-v143";
+const SW_CACHE_NAME="medical-suite-v144";
 let lastAppointmentNotice="";
 let ready=false, activePatient=null, signalDbReady;
 const dbReady=new Promise(resolve=>{signalDbReady=resolve});
@@ -107,7 +107,7 @@ async function renderAppointments(){
  form.addEventListener("submit",async e=>{e.preventDefault();const patientId=Number(patientSelect.value),date=$("aDate").value,chamber=$("aChamber").value.trim()||"Main Chamber";if(!patientId||!date){formNotice.textContent="Select a patient and appointment date.";return}
  try{const current=await getAll("appointments");const same=current.filter(x=>x.date===date&&(x.chamber||"Main Chamber")===chamber);const serial=same.reduce((max,x)=>Math.max(max,Number(x.serialNo)||0),0)+1;const patient=patients.find(p=>Number(p.id)===patientId);const item={patientId,date,time:$("aTime").value,chamber,visitType:$("aVisitType").value,status:$("aStatus").value,reason:$("aReason").value.trim(),serialNo:serial,serialLabel:String(serial).padStart(2,"0"),patientName:patient?.name||"",patientRegNo:patient?.regNo||"",createdAt:new Date().toISOString()};await save("appointments",item);form.reset();$("aDate").value=today();$("aChamber").value=chamberDefault;fillPatients();lastAppointmentNotice="Serial "+item.serialLabel+" assigned successfully.";await renderAll()}catch(error){formNotice.textContent="Could not save appointment: "+error.message}
  });
- const queue=panel("Today's chamber queue","Live status board · mark arrival, complete or cancel");const queueTools=node("div","toolbar");const dateFilter=node("input");dateFilter.type="date";dateFilter.value=today();dateFilter.className="search";dateFilter.style.width="auto";const chamberFilter=node("input");chamberFilter.className="search";chamberFilter.placeholder="Filter chamber";chamberFilter.value=chamberDefault;chamberFilter.style.width="min(100%,220px)";queueTools.append(dateFilter,chamberFilter);queue.append(queueTools);const queueStats=node("div","stats");const queueList=node("div","");queue.append(queueStats,queueList);s.append(queue);
+ const queue=panel("Today's chamber queue","Live status board · mark arrival, complete or cancel");const queueTools=node("div","toolbar");const dateFilter=node("input");dateFilter.type="date";dateFilter.value=today();dateFilter.className="search";dateFilter.style.width="min(100%, 170px)";dateFilter.style.minWidth="0";dateFilter.style.maxWidth="100%";dateFilter.style.flex="0 1 170px";const chamberFilter=node("input");chamberFilter.className="search";chamberFilter.placeholder="Filter chamber";chamberFilter.value=chamberDefault;chamberFilter.style.width="min(100%,220px)";queueTools.append(dateFilter,chamberFilter);queue.append(queueTools);const queueStats=node("div","stats");const queueList=node("div","");queue.append(queueStats,queueList);s.append(queue);
  const history=panel("Appointment history","Search and review all booked serials");const historySearch=node("input","search");historySearch.placeholder="Search patient, mobile, registration or reason";historySearch.style.width="100%";history.append(historySearch);const historyList=node("div","");history.append(historyList);s.append(history);
  const patientMap=new Map(patients.map(p=>[String(p.id),p]));
  const printToken=a=>{const p=patientMap.get(String(a.patientId))||{};const w=window.open("","_blank");if(!w){alert("Allow pop-ups to print the serial token.");return}const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>Shifa serial token</title><style>body{font:16px Arial;padding:24px;color:#111}.token{max-width:420px;margin:auto;border:2px dashed #555;padding:24px;text-align:center}.number{font-size:54px;font-weight:800;margin:12px}.muted{font-size:13px}</style></head><body><div class='token'><h2>Shifa</h2><div>Appointment Serial</div><div class='number'>"+esc(a.serialLabel||a.serialNo||"—")+"</div><h3>"+esc(p.name||a.patientName||"Patient")+"</h3><div>"+esc(a.date)+" · "+esc(a.time||"Time not set")+"</div><div>"+esc(a.chamber||"Main Chamber")+"</div><p class='muted'>"+esc(a.reason||"Consultation")+"</p><div class='muted'>Registration: "+esc(p.regNo||a.patientRegNo||"—")+"</div></div><script>window.onload=()=>window.print()<\/script></body></html>");w.document.close()};
@@ -179,7 +179,7 @@ async function renderPrescriptions(){
   frame=node("iframe","");
   frame.id="prescriptionDeskFrame";
   frame.title="প্রেসক্রিপশন ডেস্ক";
-  frame.src="./prescription-desk.html?v=88";
+  frame.src="./prescription-desk.html?v=89";
   frame.loading="eager";
   frame.style.cssText="display:block;width:100%;height:calc(100vh - 90px);min-height:850px;border:0;background:transparent";
   section.replaceChildren(frame);
