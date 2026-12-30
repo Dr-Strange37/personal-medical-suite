@@ -101,7 +101,6 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
     <label>খাবার<select id="meal"><option value="">—</option><option>খাবার আগে</option><option>খাবার পরে</option></select></label>
     <button id="add">ওষুধ যোগ করুন</button>
    </div>
-   <ol id="list"></ol>
    <div class="row noprint" id="tools"></div>
    <div id="editor" contenteditable="true" aria-label="প্রেসক্রিপশন লেখা"></div>
    <label>পরামর্শ<textarea id="advice"></textarea></label>
@@ -172,25 +171,44 @@ function drawMeds() {
     if(!line){
       line=document.createElement('p');
       line.dataset.rxMedication=String(index);
-      line.style.cssText='margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
-      line.textContent=m;
+      line.style.cssText='display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
       editor.append(line);
     }
+    let text=line.querySelector('[data-rx-medication-text]');
+    if(!text){
+      const oldText=line.textContent||m;
+      line.replaceChildren();
+      text=document.createElement('span');
+      text.dataset.rxMedicationText='true';
+      text.textContent=oldText;
+      line.append(text);
+    }
+    let remove=line.querySelector('[data-rx-medication-remove]');
+    if(!remove){
+      remove=document.createElement('button');
+      remove.type='button';
+      remove.className='noprint';
+      remove.dataset.rxMedicationRemove='true';
+      remove.contentEditable='false';
+      remove.textContent='মুছুন';
+      remove.style.cssText='flex:0 0 auto;width:auto;padding:1px 7px;margin:0;border:0;background:#f1f1f1;color:#333;font-size:12px';
+      line.append(remove);
+    }
+    remove.onclick=event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      meds.splice(index,1);
+      line.remove();
+      editor.querySelectorAll('[data-rx-medication]').forEach(node=>{
+        const oldIndex=Number(node.dataset.rxMedication);
+        if(oldIndex>index)node.dataset.rxMedication=String(oldIndex-1);
+      });
+      drawMeds();
+    };
   });
   [...editor.querySelectorAll('[data-rx-medication]')].forEach(line=>{
     if(Number(line.dataset.rxMedication)>=meds.length)line.remove();
   });
-  $('list').replaceChildren(...meds.map((m, i) =>
-    item(m, 'মুছুন', () => {
-      const line=editor.querySelector('[data-rx-medication="'+i+'"]');
-      if(line)line.remove();
-      meds.splice(i,1);
-      editor.querySelectorAll('[data-rx-medication]').forEach(node=>{
-        const index=Number(node.dataset.rxMedication);
-        if(index>i)node.dataset.rxMedication=String(index-1);
-      });
-      drawMeds();
-    })));
 }
 function banglaDigits(value){
  return String(value??'').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]);
