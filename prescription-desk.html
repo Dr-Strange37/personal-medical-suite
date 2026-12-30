@@ -1323,9 +1323,16 @@ function openHeaderEditor(){
   const grid=sheet.querySelector('.patient-details');
   if(grid){
    const cells=[...grid.querySelectorAll('.patient-detail')];
+   /* Measure the original 12-column layout before converting cells to absolute boxes.
+      The editor stylesheet otherwise forces the grid to block, giving every field
+      the full page width and destroying its original grid coordinates. */
+   grid.style.setProperty('display','grid','important');
+   grid.style.setProperty('grid-template-columns','repeat(12,minmax(0,1fr))','important');
+   grid.style.setProperty('align-content','start','important');
+   cells.forEach(cell=>{cell.style.position='relative';cell.style.left='auto';cell.style.top='auto';cell.style.width='auto';cell.style.height='auto';cell.style.minHeight='0';cell.style.gridColumn=cell.dataset.patientDetail==='name'?'span 4':cell.dataset.patientDetail==='address'?'span 8':'span 2'});
    const natural=new Map(cells.map(cell=>[cell,{x:cell.offsetLeft/pxPerMm,y:cell.offsetTop/pxPerMm,w:cell.offsetWidth/pxPerMm,h:Math.max(8,cell.offsetHeight/pxPerMm)}]));
    const baseHeight=Math.max(28,grid.offsetHeight/pxPerMm);
-   grid.style.display='block';grid.style.minHeight=baseHeight+'mm';
+   grid.style.setProperty('display','block','important');grid.style.minHeight=baseHeight+'mm';
    const updateCanvasHeight=()=>{const bottom=Math.max(baseHeight,...cells.map(c=>(parseFloat(c.style.top)||0)+(parseFloat(c.style.height)||8)+3));grid.style.minHeight=bottom+'mm'};
    cells.forEach(cell=>{
     const key=cell.dataset.patientDetail,item=draft.patientLayout.find(x=>x.key===key);if(!item)return;
@@ -1347,7 +1354,8 @@ function openHeaderEditor(){
     const movePatient=e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();item.positioned=true;item.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;item.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;cell.style.left=item.x+'mm';cell.style.top=item.y+'mm';updateCanvasHeight()};
     const done=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Patient box moved · press Save.'}};
     cell.addEventListener('pointerdown',startPatientMove);cell.addEventListener('pointermove',movePatient);cell.addEventListener('pointerup',done);cell.addEventListener('pointercancel',done);
-    grip.addEventListener('pointerdown',startPatientMove);
+    /* The cell listener receives bubbled grip presses; avoid registering a
+       second pointerdown handler that resets the drag origin. */
     const resizeGrip=el('button',{type:'button',className:'rx-patient-resize',textContent:'↘',title:'Drag to resize width and height'});resizeGrip.contentEditable='false';cell.append(resizeGrip);
     resizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,y:e.clientY,width:cell.getBoundingClientRect().width/scale/pxPerMm,height:cell.getBoundingClientRect().height/scale/pxPerMm,pointerId:e.pointerId};try{resizeGrip.setPointerCapture(e.pointerId)}catch(_){}});
     resizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();item.widthMm=Math.max(12,Math.min(180,Math.round((resize.width+(e.clientX-resize.x)/scale/pxPerMm)*10)/10));item.height=Math.max(8,Math.min(80,Math.round((resize.height+(e.clientY-resize.y)/scale/pxPerMm)*10)/10));cell.style.width=item.widthMm+'mm';cell.style.height=item.height+'mm';cell.style.minHeight=item.height+'mm';updateCanvasHeight()});
