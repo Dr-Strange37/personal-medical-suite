@@ -302,6 +302,29 @@ function chooseDrug(m){
  $('meal').value=saved?.defaultMeal||'';
  hideDrugSuggestions();$('dose').focus();
 }
+function normalizeMedicineKey(value){
+ return String(value||'').toLowerCase().replace(/[\\s\\u00a0]+/g,' ').replace(/[.(),]/g,'').trim();
+}
+function medicineUsageCounts(){
+ const counts=new Map();
+ const records=load('rx-records',[]);
+ records.forEach(record=>{
+  (Array.isArray(record.meds)?record.meds:[]).forEach(entry=>{
+   const medicine=String(entry||'').split(' — ')[0].trim();
+   if(!medicine)return;
+   const key=normalizeMedicineKey(medicine);
+   counts.set(key,(counts.get(key)||0)+1);
+  });
+ });
+ return counts;
+}
+function rankDrugSuggestions(rows){
+ const counts=medicineUsageCounts();
+ return rows.map((medicine,index)=>{
+  const label=[drugTypeLabel(medicine),medicine.brand||medicine.generic||'Unnamed medicine',medicine.strength].filter(Boolean).join(' ');
+  return {medicine,index,usage:counts.get(normalizeMedicineKey(label))||0};
+ }).sort((a,b)=>b.usage-a.usage||a.index-b.index).map(item=>item.medicine);
+}
 function renderDrugSuggestions(rows){
  const box=$('drugSuggest');drugSuggestRows=rows;drugSuggestIndex=-1;box.replaceChildren();
  if(!rows.length){box.append(el('div',{className:'subtle',textContent:drugCatalogueInfo&&!drugCatalogueInfo.count?'National catalogue is not imported. Open Drug Database and download the catalogue.':'No matching medicine found in the imported catalogue or personal entries.'}));box.hidden=false;$('drug').setAttribute('aria-expanded','true');return}
@@ -327,7 +350,7 @@ async function searchDrugSuggestions(){
   if(request!==drugSuggestRequest||$('drug').value.trim()!==query)return;
   const rows=[],keys=new Set();
   [...personal,...national].forEach(m=>{const key=[m.brand,m.generic,m.strength,m.manufacturer].join('|').toLowerCase();if(!keys.has(key)){keys.add(key);rows.push(m)}});
-  renderDrugSuggestions(rows.slice(0,12));
+  renderDrugSuggestions(rankDrugSuggestions(rows).slice(0,12));
  }catch(error){if(request===drugSuggestRequest){drugSuggestRows=[];const box=$('drugSuggest');box.replaceChildren(el('div',{className:'subtle',textContent:'Drug Database connection error: '+(error.message||'Unknown error')}));box.hidden=false;$('drug').setAttribute('aria-expanded','true')}}
 }
 $('drug').addEventListener('input',()=>{clearTimeout(drugSuggestTimer);drugSuggestTimer=setTimeout(searchDrugSuggestions,180)});
