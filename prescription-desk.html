@@ -19,8 +19,24 @@ textarea{min-height:70px;resize:vertical}
 button{width:auto;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 .grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end}.date-line{grid-column:1/-1;display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:nowrap;width:100%}.date-field{width:180px;min-width:145px;flex:0 0 180px}.date-actions{display:flex;align-items:end;justify-content:flex-end;gap:6px;flex-wrap:nowrap;margin-left:auto;min-width:0}.date-actions button{white-space:nowrap;flex:0 0 auto}
-.two{display:grid;gap:12px}
-@media(min-width:800px){.two{grid-template-columns:1fr 1.6fr}}
+.two{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:800px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}}
+#rightTools,#templatePanel{min-width:0}
+#tpl details{border:1px solid var(--line);border-radius:9px;padding:8px;min-width:0}
+#tpl summary{font-weight:700;cursor:pointer;padding:4px 0}
+#tpl .template-tools{display:flex;gap:6px;align-items:center;min-width:0}
+#tpl .template-tools input{flex:1;min-width:0}
+#tpl .template-tools button{flex:0 0 auto}
+#tpl .template-apply{width:100%;text-align:left;white-space:normal;min-height:40px}
+#tpl .template-editor{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+#tpl .template-editor textarea{min-height:54px}
+#templateManager .template-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#templateManager .template-tabs button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#templateManager .template-entry{border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}
+#templateManager .template-entry p{white-space:pre-wrap;overflow-wrap:anywhere}
+#templateManager .template-editor{border:1px solid var(--line);border-radius:9px;padding:10px}
+@media(min-width:1000px){.two{grid-template-columns:minmax(0,27%) minmax(0,1fr) minmax(250px,23%)}}
+@media(min-width:800px) and (max-width:999px){#rightTools{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
 .stack{display:grid;gap:8px;align-content:start}
 ol{padding-left:22px}
 li{margin-bottom:8px}
@@ -134,12 +150,13 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
    <div id="files" class="noprint"></div>
   </section>
 
-  <section class="stack noprint">
-   <h2>Templates</h2>
-   <div id="tpl" class="stack"></div>
-  </section>
+  <aside class="stack noprint" id="rightTools">
+   <section class="stack" id="templatePanel">
+    <h2>Templates</h2>
+    <div id="tpl" class="stack"></div>
+   </section>
 
-  <section class="noprint stack" id="bmiEddBox">
+   <section class="noprint stack" id="bmiEddBox">
    <h2>BMI & EDD</h2>
    <div class="grid">
     <label>Weight (kg)<input id="wt" type="number" min="0" step="0.1"></label>
@@ -161,7 +178,8 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
     <label>1 SD<input id="zs" type="number"></label>
    </div>
    <div id="calc2" aria-live="polite"></div>
-  </section>
+   </section>
+  </aside>
  </div>
 
  <section class="noprint">
@@ -630,20 +648,27 @@ $('editor').oninput=saveEditorSelection;
 $('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
 $('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
 
-// Templates: shared template reader, in-writing search/apply and separate manager.
-const TEMPLATE_TYPES=[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Investigation']];
+// Templates: type-specific readers, right-side quick panel and six-tab manager.
+const TEMPLATE_TYPES=[['treat','Treatment'],['drug','Drug'],['cc','C/C (Chief Complaint)'],['oe','O/E'],['ix','Investigation'],['advice','Advice']];
 const TEMPLATE_FIELDS=['dx','cc','oe','ix','dh','past','present','notes','advice','follow'];
-const TEMPLATE_FIELD_LABELS={dx:'Diagnosis',cc:'C/C',oe:'O/E',ix:'Investigation',dh:'Drug History',past:'Past History',present:'Present History',notes:'Notes',advice:'Advice',follow:'Follow-up'};
+const TEMPLATE_FIELD_LABELS={dx:'Diagnosis',cc:'C/C',oe:'O/E',ix:'Investigations',dh:'Drug History',past:'Past History',present:'Present History',notes:'Notes',advice:'Advice',follow:'Follow-up'};
 let lastTemplateUndo=null;
 function templateEntries(type){
  const raw=load('rx-t-'+type,{});
- if(Array.isArray(raw))return raw.map((v,i)=>Array.isArray(v)?[String(v[0]??('Template '+(i+1))),v[1]]:[String(v?.name||v?.title||('Template '+(i+1))),v?.value??v?.content??v?.template??v]);
- if(raw&&typeof raw==='object')return Object.entries(raw);
+ if(Array.isArray(raw))return raw.map((v,i)=>{
+  if(Array.isArray(v))return [String(v[0]??('Template '+(i+1))),v[1]];
+  if(v&&typeof v==='object')return [String(v.name||v.title||v.label||('Template '+(i+1))),v.value??v.content??v.template??v.data??v];
+  return ['Template '+(i+1),v];
+ });
+ if(raw&&typeof raw==='object'){
+  if(Array.isArray(raw.templates))return raw.templates.map((v,i)=>[String(v?.name||v?.title||('Template '+(i+1))),v?.value??v?.content??v?.template??v]);
+  if(Array.isArray(raw.items))return raw.items.map((v,i)=>[String(v?.name||v?.title||('Template '+(i+1))),v?.value??v?.content??v]);
+  if(raw.name||raw.title)return [[String(raw.name||raw.title),raw.value??raw.content??raw.template??raw]];
+  return Object.entries(raw);
+ }
  return [];
 }
-function templateTextLines(value){
- return String(value??'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
-}
+function templateTextLines(value){return String(value??'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean)}
 function templateKey(value){return String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
 function templateFieldSeparator(field){return $(field)?.tagName==='TEXTAREA'?'\n':' ; '}
 function appendUniqueTemplateText(field,value,undo){
@@ -655,12 +680,6 @@ function appendUniqueTemplateText(field,value,undo){
 function captureTreatmentTemplate(){
  const fields={};TEMPLATE_FIELDS.forEach(id=>fields[id]=$(id).value||'');
  return {schema:2,meds:[...meds],fields};
-}
-function captureTemplate(type){
- if(type==='drug')return {schema:2,meds:[...meds]};
- if(type==='treat')return captureTreatmentTemplate();
- const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];
- return field?$(field).value:'';
 }
 function normalizeTemplateMeds(value){
  if(Array.isArray(value))return value.flatMap(v=>typeof v==='string'?[v]:v&&typeof v==='object'?[v.text||v.medicine||v.name||'']:[]).map(v=>String(v||'').trim()).filter(Boolean);
@@ -675,11 +694,6 @@ function normalizeTemplateMeds(value){
  }
  return [];
 }
-function appendTemplateMeds(value,undo){
- const rows=normalizeTemplateMeds(value),seen=new Set(meds.map(templateKey)),added=[];
- rows.forEach(row=>{const key=templateKey(row);if(key&&!seen.has(key)){meds.push(row);seen.add(key);added.push(row)}});
- if(added.length){drawMeds();undo.meds=added}
-}
 function templateValueFields(value){
  if(typeof value==='string'){
   const text=value.trim();
@@ -688,27 +702,26 @@ function templateValueFields(value){
  }
  if(!value||typeof value!=='object')return {};
  if(value.fields&&typeof value.fields==='object')return value.fields;
- const fields={};
- TEMPLATE_FIELDS.forEach(id=>{if(value[id]!==undefined)fields[id]=value[id]});
+ const fields={};TEMPLATE_FIELDS.forEach(id=>{if(value[id]!==undefined)fields[id]=value[id]});
  if(value.advice!==undefined)fields.advice=value.advice;
  return fields;
+}
+function appendTemplateMeds(value,undo){
+ const rows=normalizeTemplateMeds(value),seen=new Set(meds.map(templateKey)),added=[];
+ rows.forEach(row=>{const key=templateKey(row);if(key&&!seen.has(key)){meds.push(row);seen.add(key);added.push(row)}});
+ if(added.length){drawMeds();undo.meds=added}
 }
 function applyTemplate(type,value){
  const undo={meds:[],fields:[]};
  if(type==='drug')appendTemplateMeds(value,undo);
  else if(type==='treat'){
-  appendTemplateMeds(value,undo);
-  const fields=templateValueFields(value);
+  appendTemplateMeds(value,undo);const fields=templateValueFields(value);
   TEMPLATE_FIELDS.forEach(id=>appendUniqueTemplateText(id,fields[id],undo));
  }else{
   const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];
   if(field)appendUniqueTemplateText(field,value,undo);
  }
- if(undo.meds.length||undo.fields.length){
-  lastTemplateUndo=undo;
-  const button=$('tplUndo');if(button)button.hidden=false;
-  return true;
- }
+ if(undo.meds.length||undo.fields.length){lastTemplateUndo=undo;const button=$('tplUndo');if(button)button.hidden=false;return true}
  return false;
 }
 function undoLastTemplate(){
@@ -721,130 +734,143 @@ function undoLastTemplate(){
   const remove=new Set(change.lines.map(templateKey));
   $(change.field).value=current.filter(line=>!remove.has(templateKey(line))).join(change.separator||'\n');
  });
- lastTemplateUndo=null;
- $('tplUndo').hidden=true;
+ lastTemplateUndo=null;const button=$('tplUndo');if(button)button.hidden=true;
 }
-function templateEditorValue(type,value){
- if(type==='drug')return normalizeTemplateMeds(value).join('\n');
+function saveTemplateRecord(type,name,value,oldName){
+ const entries=templateEntries(type),data=Object.fromEntries(entries),key=templateKey(name);
+ const collision=entries.find(([existing])=>templateKey(existing)===key&&existing!==oldName);
+ if(collision&&!confirm('A template named "'+collision[0]+'" already exists in this section. Overwrite it?'))return false;
+ if(oldName&&oldName!==name)delete data[oldName];
+ if(collision)delete data[collision[0]];
+ data[name]=value;
+ if(!store('rx-t-'+type,data))return false;
+ renderTemplatePanel();return true;
+}
+function templateEditor(type,initial,nameValue,host,onSaved,onCancel){
+ host.replaceChildren();
+ const box=el('section',{className:'stack template-editor'});
+ const name=el('input',{value:nameValue||'',placeholder:'Template name'});
+ box.append(el('label',{textContent:'Template name'}),name);
+ let medicineInput=null,fieldInputs={},contentInput=null;
+ const makeArea=(label,value,placeholder)=>{
+  const wrap=el('label',{textContent:label}),area=el('textarea',{value:value||'',placeholder:placeholder||label});
+  area.rows=label==='Medicines'?5:2;wrap.append(area);box.append(wrap);return area;
+ };
+ if(type==='treat'||type==='drug')medicineInput=makeArea('Medicines (one per line)',normalizeTemplateMeds(initial).join('\n'),'One medicine per line');
  if(type==='treat'){
-  const fields=templateValueFields(value);
-  return JSON.stringify({meds:normalizeTemplateMeds(value),fields},null,2);
+  const fields=templateValueFields(initial);
+  Object.entries(TEMPLATE_FIELD_LABELS).forEach(([id,label])=>fieldInputs[id]=makeArea(label,fields[id]||''));
+ }else if(type!=='drug'){
+  const fieldLabel={cc:'Chief Complaint',oe:'Examination',ix:'Investigations',advice:'Advice'}[type];
+  contentInput=makeArea(fieldLabel,initial||'');
  }
- return String(value??'');
+ const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save template'}),cancel=el('button',{type:'button',textContent:'Cancel'});
+ actions.append(save,cancel);box.append(actions);
+ const status=el('p',{className:'subtle','aria-live':'polite'});box.append(status);
+ cancel.onclick=()=>{host.replaceChildren();if(onCancel)onCancel()};
+ save.onclick=()=>{
+  const templateName=name.value.trim();if(!templateName){status.textContent='Enter a template name.';name.focus();return}
+  let value;
+  if(type==='treat'){
+   const fields={};Object.entries(fieldInputs).forEach(([id,input])=>fields[id]=input.value.trim());
+   const rows=templateTextLines(medicineInput.value);
+   if(!rows.length&&!Object.values(fields).some(Boolean)){status.textContent='Add at least one treatment field or medicine.';return}
+   value={schema:2,meds:rows,fields};
+  }else if(type==='drug'){
+   const rows=templateTextLines(medicineInput.value);if(!rows.length){status.textContent='Add at least one medicine.';return}
+   value={schema:2,meds:rows};
+  }else{
+   value=contentInput.value.trim();if(!value){status.textContent='Enter template content.';return}
+  }
+  if(!saveTemplateRecord(type,templateName,value,nameValue||null))return;
+  host.replaceChildren();if(onSaved)onSaved(templateName);
+ };
+ host.append(box);
+}
+function captureTemplateForPanel(type){
+ if(type==='drug')return {meds:[...meds]};
+ const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];
+ return field?$(field).value:'';
 }
 function renderTemplatePanel(){
  const panel=$('tpl');if(!panel)return;
  panel.replaceChildren();
- const search=el('input',{type:'search',placeholder:'Search all templates by name…','aria-label':'Search all templates'});
  const undo=el('button',{type:'button',id:'tplUndo',textContent:'Undo last template',hidden:!lastTemplateUndo});
- undo.onclick=undoLastTemplate;
- const results=el('div',{className:'stack'});
- const draw=()=>{
-  results.replaceChildren();
-  const query=search.value.trim().toLocaleLowerCase();
-  let count=0;
-  TEMPLATE_TYPES.forEach(([type,label])=>{
+ undo.onclick=undoLastTemplate;panel.append(undo);
+ TEMPLATE_TYPES.forEach(([type,label])=>{
+  const details=el('details',{className:'template-group'}),summary=el('summary',{textContent:label});
+  const tools=el('div',{className:'template-tools'}),search=el('input',{type:'search',placeholder:'Search '+label+' templates…','aria-label':'Search '+label+' templates'}),add=el('button',{type:'button',textContent:'+ Add'});
+  tools.append(search,add);
+  const editorHost=el('div',{className:'template-editor-host'}),list=el('div',{className:'stack'}),status=el('p',{className:'subtle','aria-live':'polite'});
+  const draw=()=>{
+   list.replaceChildren();const query=search.value.trim().toLocaleLowerCase();
    const matches=templateEntries(type).filter(([name])=>!query||String(name).toLocaleLowerCase().includes(query));
-   if(!matches.length)return;
-   const group=el('section',{className:'stack'});
-   group.append(el('strong',{textContent:label+' ('+matches.length+')'}));
+   if(!matches.length){list.append(el('p',{className:'subtle',textContent:query?'No matching templates.':'No saved templates in this section.'}));return}
    matches.forEach(([name,value])=>{
     const button=el('button',{type:'button',className:'template-apply',textContent:String(name),onclick:()=>{
      const applied=applyTemplate(type,value);
      panel.querySelectorAll('.template-apply').forEach(b=>b.setAttribute('aria-pressed','false'));
      button.setAttribute('aria-pressed','true');
-     panelStatus.textContent=applied?label+' template added. You can edit the prescription before saving.':'No new content added (already present or empty).';
+     status.textContent=applied?label+' template added. Edit before saving.':'No new content added (already present or empty).';
     }});
-    button.style.cssText='width:100%;text-align:left;white-space:normal;min-height:40px';
-    group.append(button);count++;
+    list.append(button);
    });
-   results.append(group);
-  });
-  if(!count)results.append(el('p',{className:'subtle',textContent:query?'No matching template found.':'No saved templates yet. Add them from the Templates page.'}));
- };
- const panelStatus=el('p',{className:'subtle','aria-live':'polite'});
- search.addEventListener('input',draw);
- panel.append(search,undo,panelStatus,results);
- draw();
+  };
+  search.addEventListener('input',draw);
+  add.onclick=()=>{
+   details.open=true;const current=type==='treat'?captureTreatmentTemplate():captureTemplateForPanel(type);
+   templateEditor(type,current,'',editorHost,()=>{draw();status.textContent='Template saved.';},()=>{});
+  };
+  details.append(summary,tools,editorHost,status,list);panel.append(details);draw();
+ });
 }
 function openTemplateManager(){
- const type=el('select',{});TEMPLATE_TYPES.forEach(([v,t])=>type.append(new Option(t,v)));
- const name=el('input',{placeholder:'Template name'});
- const content=el('textarea',{placeholder:'One medicine per line for Drug / section text for individual templates'});content.rows=8;
- const treatmentEditor=el('div',{className:'stack'});
- const treatmentMeds=el('textarea',{placeholder:'One medicine per line'});treatmentMeds.rows=6;
- const treatmentFields={};
- Object.entries(TEMPLATE_FIELD_LABELS).forEach(([id,label])=>{const input=el('textarea',{placeholder:label});input.rows=2;treatmentFields[id]=input;treatmentEditor.append(el('label',{textContent:label}),input)});
- treatmentEditor.prepend(el('label',{textContent:'Medicines (one per line)'}),treatmentMeds);
- const save=el('button',{textContent:'Save template'}),clear=el('button',{textContent:'Clear form'});
- const status=el('p',{className:'subtle','aria-live':'polite'});
- const search=el('input',{type:'search',placeholder:'Search template names across all types…'});
- const list=el('div',{className:'stack'});
- let editing=null,editingType=null;
- const clearForm=()=>{editing=null;editingType=null;name.value='';content.value='';treatmentMeds.value='';Object.values(treatmentFields).forEach(input=>input.value='');save.textContent='Save template'};
- const setEditorMode=()=>{const isTreatment=type.value==='treat';content.hidden=isTreatment;treatmentEditor.hidden=!isTreatment};
- const draw=()=>{
-  list.replaceChildren();const query=search.value.trim().toLocaleLowerCase();let count=0;
-  TEMPLATE_TYPES.forEach(([kind,label])=>{
-   const entries=templateEntries(kind).filter(([templateName])=>!query||String(templateName).toLocaleLowerCase().includes(query));
-   if(!entries.length)return;
-   const group=el('section',{className:'stack'});group.append(el('strong',{textContent:label}));
-   entries.forEach(([templateName,value])=>{
-    const row=el('div',{className:'stack'});
-    const preview=kind==='treat'&&value&&typeof value==='object'
-     ?[...normalizeTemplateMeds(value),...Object.entries(templateValueFields(value)).filter(([,v])=>String(v||'').trim()).map(([k,v])=>(TEMPLATE_FIELD_LABELS[k]||k)+': '+v)].join('\n')
-     :templateEditorValue(kind,value);
-    row.append(el('strong',{textContent:String(templateName)}),el('p',{textContent:preview||'Empty template'}));
-    const actions=el('div',{className:'row'});
-    actions.append(el('button',{type:'button',textContent:'Edit / Rename',onclick:()=>{
-     editing=String(templateName);editingType=kind;type.value=kind;name.value=String(templateName);
-     if(kind==='treat'){
-      treatmentMeds.value=normalizeTemplateMeds(value).join('\n');
-      const fields=templateValueFields(value);
-      Object.entries(treatmentFields).forEach(([id,input])=>input.value=fields[id]||'');
-     }else content.value=templateEditorValue(kind,value);
-     setEditorMode();save.textContent='Update template';status.textContent='Edit the content or change the name, then save.';
-     form.scrollIntoView?.({behavior:'smooth',block:'start'});
-    }}),el('button',{type:'button',textContent:'Delete',onclick:()=>{
-     if(!confirm('Delete template "'+templateName+'" ('+label+')?'))return;
-     const data=Object.fromEntries(templateEntries(kind));
-     delete data[templateName];
-     if(store('rx-t-'+kind,data)){if(editing===templateName&&editingType===kind)clearForm();draw();renderTemplatePanel();status.textContent='Template deleted.'}
-    }}));
-    row.append(actions);group.append(row);count++;
-   });
-   list.append(group);
+ const root=el('div',{className:'stack',id:'templateManager'}),tabs=el('div',{className:'template-tabs'});
+ const search=el('input',{type:'search',placeholder:'Search templates in this section…'}),add=el('button',{type:'button',textContent:'+ Add'});
+ const list=el('div',{className:'stack'}),editorHost=el('div',{className:'stack'}),status=el('p',{className:'subtle','aria-live':'polite'});
+ root.append(tabs,search,add,status,editorHost,list);
+ let activeType='treat';
+ const activeLabel=()=>TEMPLATE_TYPES.find(([type])=>type===activeType)?.[1]||'Templates';
+ const drawTabs=()=>{
+  tabs.replaceChildren();
+  TEMPLATE_TYPES.forEach(([type,label])=>{
+   const button=el('button',{type:'button',textContent:label,'aria-pressed':String(type===activeType),onclick:()=>{
+    activeType=type;search.value='';editorHost.replaceChildren();status.textContent='';drawTabs();drawList();
+   }});
+   button.setAttribute('aria-pressed',String(type===activeType));tabs.append(button);
   });
-  if(!count)list.append(el('p',{className:'subtle',textContent:query?'No matching templates.':'No templates saved yet.'}));
  };
- type.onchange=()=>{clearForm();setEditorMode()};
- clear.onclick=()=>{clearForm();setEditorMode();status.textContent='Form cleared.'};
- search.addEventListener('input',draw);
- save.onclick=()=>{
-  const n=name.value.trim();if(!n){status.textContent='Enter a template name.';return}
-  let value;
-  if(type.value==='drug'){
-   const rows=templateTextLines(content.value);if(!rows.length){status.textContent='Enter at least one medicine.';return}
-   value={schema:2,meds:rows};
-  }else if(type.value==='treat'){
-   const rows=templateTextLines(treatmentMeds.value),fields={};
-   Object.entries(treatmentFields).forEach(([id,input])=>fields[id]=input.value.trim());
-   if(!rows.length&&!Object.values(fields).some(Boolean)){status.textContent='Add at least one medicine or clinical field.';return}
-   value={schema:2,meds:rows,fields};
-  }else{
-   value=content.value.trim();if(!value){status.textContent='Enter template content.';return}
-  }
-  const kind=type.value,data=Object.fromEntries(templateEntries(kind));
-  if(editing&&editingType===kind&&editing!==n)delete data[editing];
-  data[n]=value;
-  if(store('rx-t-'+kind,data)){
-   clearForm();setEditorMode();status.textContent='Template saved.';draw();renderTemplatePanel();
-  }
+ const drawList=()=>{
+  list.replaceChildren();const query=search.value.trim().toLocaleLowerCase();
+  const matches=templateEntries(activeType).filter(([name])=>!query||String(name).toLocaleLowerCase().includes(query));
+  if(!matches.length){list.append(el('p',{className:'subtle',textContent:query?'No matching templates.':'No templates saved in '+activeLabel()+'.'}));return}
+  matches.forEach(([name,value])=>{
+   const row=el('section',{className:'template-entry stack'});
+   const preview=activeType==='treat'
+    ?[...normalizeTemplateMeds(value),...Object.entries(templateValueFields(value)).filter(([,v])=>String(v||'').trim()).map(([k,v])=>(TEMPLATE_FIELD_LABELS[k]||k)+': '+v)].join('\n')
+    :activeType==='drug'?normalizeTemplateMeds(value).join('\n'):String(value??'');
+   row.append(el('strong',{textContent:String(name)}),el('p',{textContent:preview||'Empty template'}));
+   const actions=el('div',{className:'row'});
+   actions.append(el('button',{type:'button',textContent:'Edit',onclick:()=>{
+    editorHost.replaceChildren();templateEditor(activeType,value,String(name),editorHost,()=>{drawList();status.textContent='Template updated.';},()=>{});
+   }}));
+   actions.append(el('button',{type:'button',textContent:'Rename',onclick:()=>{
+    editorHost.replaceChildren();templateEditor(activeType,value,String(name),editorHost,()=>{drawList();status.textContent='Template renamed.';},()=>{});
+    editorHost.querySelector('input')?.focus();
+   }}));
+   actions.append(el('button',{type:'button',textContent:'Delete',onclick:()=>{
+    if(!confirm('Delete "'+name+'" from '+activeLabel()+'?'))return;
+    const data=Object.fromEntries(templateEntries(activeType));delete data[name];
+    if(store('rx-t-'+activeType,data)){renderTemplatePanel();drawList();status.textContent='Template deleted.'}
+   }}));
+   row.append(actions);list.append(row);
+  });
  };
- const form=el('div',{className:'stack'});
- form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,treatmentEditor);
- const actions=el('div',{className:'row'});actions.append(save,clear);form.append(actions,status);
- show('Templates',form,search,list);setEditorMode();draw();
+ search.addEventListener('input',drawList);
+ add.onclick=()=>{
+  editorHost.replaceChildren();templateEditor(activeType,activeType==='treat'?{meds:[],fields:{}}:activeType==='drug'?{meds:[]}:'','',editorHost,()=>{drawList();status.textContent='Template added.';},()=>{});
+ };
+ drawTabs();drawList();show('Templates',root);
 }
 
 async function openDrugDatabase(){
