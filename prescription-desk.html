@@ -28,10 +28,12 @@ li button{padding:2px 8px;margin-left:8px;font-size:13px}
 #letterhead{display:none}
 nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line);scrollbar-width:thin}
 nav button{width:auto;flex:0 0 auto;white-space:nowrap}
-/* Prescription Desk navigation: show every workspace tab as a visible grid item. */
-#menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:7px;padding:10px;width:100%;overflow:visible;white-space:normal;align-items:stretch;background:var(--sidebar);border-bottom:1px solid var(--line);}
-#menu button{display:block;width:100%;min-width:0;min-height:40px;padding:8px 7px;flex:none;white-space:normal;overflow-wrap:anywhere;text-align:center;font-size:13px;line-height:1.25;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);}
-#menu button:focus-visible,#menu button:hover{border-color:var(--accent);outline-color:var(--accent);}
+/* Prescription Desk menu: static, high-visibility navigation on every screen. */
+html body nav#menu{display:grid!important;visibility:visible!important;opacity:1!important;position:relative;z-index:1000;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;width:100%;min-height:58px;overflow:visible!important;white-space:normal!important;align-items:stretch;background:var(--sidebar);border-bottom:2px solid var(--accent);}
+@media(min-width:560px){html body nav#menu{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(min-width:900px){html body nav#menu{grid-template-columns:repeat(5,minmax(0,1fr));}}
+html body nav#menu>button{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;min-width:0;min-height:44px;padding:9px 6px;flex:none;white-space:normal!important;overflow-wrap:anywhere;text-align:center;font-size:13px;line-height:1.25;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);}
+html body nav#menu>button:focus-visible,html body nav#menu>button:hover{border-color:var(--accent);outline-color:var(--accent);}
 main{max-width:1400px;padding-top:0}main.page-mode>:not(#pageHost):not(#letterhead){display:none!important}
 .page-host{padding:0 2px 12px}.page-host[hidden]{display:none}.page-heading{display:flex;align-items:center;justify-content:flex-end;gap:12px;border:0;padding:0;margin:0}.page-heading h2{display:none}.page-heading button{white-space:nowrap}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
@@ -59,7 +61,18 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 </style>
 </head>
 <body>
-<nav id="menu"></nav>
+<nav id="menu" aria-label="Prescription Desk menu">
+ <button type="button" data-desk-page="New Prescription">New Prescription</button>
+ <button type="button" data-desk-page="All Prescriptions">All Prescriptions</button>
+ <button type="button" data-desk-page="Saved Prescriptions">Saved Prescriptions</button>
+ <button type="button" data-desk-page="Drug Database">Drug Database</button>
+ <button type="button" data-desk-page="Templates">Templates</button>
+ <button type="button" data-desk-page="Appointments">Appointments</button>
+ <button type="button" data-desk-page="Payments">Payments</button>
+ <button type="button" data-desk-page="Edit Header">Edit Header</button>
+ <button type="button" data-desk-page="Page Setup">Page Setup</button>
+ <button type="button" data-desk-page="SMS">SMS</button>
+</nav>
 <main>
  <div id="letterhead"></div>
  <section id="pageHost" class="page-host noprint" hidden><div class="page-heading"><h2 id="pageTitle"></h2><button id="pageBack" type="button">Back to New Prescription</button></div><div id="pageContent" class="stack"></div></section>
@@ -668,7 +681,7 @@ const pages = {
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
 const menuOrder=['New Prescription','All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','Page Setup','SMS'];
-menuOrder.forEach(t=>$('menu').append(el('button',{textContent:t,onclick:pages[t]})));
+menuOrder.forEach(t=>{const button=$('menu').querySelector(`[data-desk-page="${t}"]`);if(button)button.onclick=pages[t];});
 $('view').onclick = () => {
   const copy = document.querySelector('main').cloneNode(true);
   copy.querySelector('#pageHost')?.remove();
