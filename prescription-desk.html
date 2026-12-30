@@ -782,5 +782,63 @@ schedulePrescriptionHeight();
 window.addEventListener("storage",event=>{if(event.key==="pms-theme")applyDeskTheme()});
 fresh();
 </script>
+
+<script>
+(() => {
+'use strict';
+const DIM={headerHeight:5.7,headerWidth:21.1,patientHeight:2.6,patientWidth:21.1,clinicalHeight:19,clinicalWidth:7.6,rxHeight:19,rxWidth:13.3,footerHeight:1,footerWidth:21.1,pageHeight:29.6,pageWidth:21.3};
+const LABELS=['Header height (1)','Header width (1)','Patient info height (2)','Patient info width (2)','Clinical height (3)','Clinical width (3)','Prescription height (4)','Prescription width (4)','Footer height (5)','Footer width (5)','Full page height (6)','Full page width (6)'];
+const PAPER={A4:[21,29.7],A5:[14.8,21],letter:[21.59,27.94]},INCLUDE=[['past','Past H/O'],['present','Present H/O'],['notes','Notes'],['edd','EDD']];
+const getLayout=()=>({...DIM,paper:'A4',margin:0,past:true,present:true,notes:true,edd:true,...load('rx-layout',{})});
+function getPads(){const a=load('rx-pads',null);return Array.isArray(a)&&a.length?a:[{id:'primary',name:'Primary chamber',doctor:'',header:load('rx-head',''),address:'',phone:'',footer:'',isDefault:true}];}
+const defaultPad=()=>getPads().find(p=>p.isDefault)||getPads()[0],currentPad=()=>getPads().find(p=>p.id===$('rxPad').value)||defaultPad();
+function fillPadSelect(v){$('rxPad').replaceChildren(...getPads().map(p=>new Option(p.name,p.id)));$('rxPad').value=getPads().some(p=>p.id===v)?v:defaultPad().id;}
+const padLabel=el('label',{textContent:'Chamber / Pad'});padLabel.append(el('select',{id:'rxPad'}));$('patient').insertBefore(padLabel,$('patient').querySelector('.date-line'));FIELDS.push('rxPad');
+const oldFill=fill;fill=r=>{fillPadSelect(r.rxPad);oldFill(r);fillPadSelect(r.rxPad);};fillPadSelect();
+function openHeaderEditor(){
+ let editing=currentPad().id;const inputs={},form=el('div',{className:'stack'});
+ [['name','Chamber / clinic name','input'],['doctor','Doctor / qualification / BMDC','input'],['header','Pad header','textarea'],['address','Address','input'],['phone','Contact number','input'],['footer','Footer / note','textarea']].forEach(([k,t,tag])=>{const l=el('label',{textContent:t});inputs[k]=el(tag);l.append(inputs[k]);form.append(l);});
+ const def=el('input',{type:'checkbox'}),defLabel=el('label',{textContent:' Default chamber'});def.style.width='auto';defLabel.prepend(def);
+ const status=el('p'),list=el('div',{className:'stack'});
+ const edit=p=>{editing=p?p.id:null;Object.keys(inputs).forEach(k=>inputs[k].value=p?.[k]||'');def.checked=!!p?.isDefault;};
+ const persist=pads=>{if(!pads.some(p=>p.isDefault))pads[0].isDefault=true;if(!store('rx-pads',pads))return false;fillPadSelect($('rxPad').value);draw();return true;};
+ const draw=()=>list.replaceChildren(...getPads().map(p=>{const row=el('div',{className:'row'});row.append(el('strong',{textContent:p.name+(p.isDefault?' · Default':'')}),el('button',{type:'button',textContent:'Edit',onclick:()=>edit(p)}));if(getPads().length>1)row.append(el('button',{type:'button',textContent:'Delete',onclick:()=>{if(confirm('Delete this chamber header?')&&persist(getPads().filter(x=>x.id!==p.id)))edit(defaultPad());}}));return row;}));
+ const save=el('button',{type:'button',textContent:'Save header',onclick:()=>{const p={id:editing||'pad-'+Date.now(),isDefault:def.checked};Object.keys(inputs).forEach(k=>p[k]=inputs[k].value.trim());if(!p.name){status.textContent='Chamber name লিখুন।';return;}let pads=getPads();if(p.isDefault)pads=pads.map(x=>({...x,isDefault:false}));const i=pads.findIndex(x=>x.id===p.id);if(i<0)pads.push(p);else pads[i]=p;if(persist(pads)){editing=p.id;fillPadSelect(p.id);status.textContent='Saved.';}}});
+ const add=el('button',{type:'button',textContent:'New chamber',onclick:()=>edit(null)});edit(currentPad());draw();show('Edit Header',form,defLabel,save,add,status,list);
+}
+function openPageSetup(){
+ const L=getLayout(),inputs={},grid=el('div',{className:'grid'});
+ Object.keys(DIM).forEach((k,i)=>{const l=el('label',{textContent:LABELS[i]+' cm'});inputs[k]=el('input',{type:'number',step:'0.1',min:'0.5',max:'50',value:L[k]});l.append(inputs[k]);grid.append(l);});
+ const paper=el('select');Object.keys(PAPER).forEach(k=>paper.append(new Option(k,k)));paper.value=L.paper;
+ const margin=el('input',{type:'number',min:'0',max:'30',value:L.margin}),pl=el('label',{textContent:'Paper size'}),ml=el('label',{textContent:'Margin (mm)'});pl.append(paper);ml.append(margin);
+ const checks=el('div',{className:'row'});INCLUDE.forEach(([k,t])=>{const c=el('input',{type:'checkbox',checked:L[k]}),l=el('label',{textContent:' '+t});l.prepend(c);inputs[k]=c;checks.append(l);});
+ const status=el('p'),save=el('button',{type:'button',textContent:'Save page setup',onclick:()=>{const n={paper:paper.value,margin:Number(margin.value)};for(const k of Object.keys(DIM)){const v=Number(inputs[k].value);if(!(v>=.5&&v<=50)){status.textContent='০.৫ থেকে ৫০ cm-এর মধ্যে মান দিন।';return;}n[k]=v;}if(!(n.margin>=0&&n.margin<=30)){status.textContent='Margin ০–৩০ mm দিন।';return;}INCLUDE.forEach(([k])=>n[k]=inputs[k].checked);if(store('rx-layout',n))status.textContent='Saved on this device.';}});
+ const reset=el('button',{type:'button',textContent:'Reset to default',onclick:()=>{if(store('rx-layout',{}))openPageSetup();}});show('Page Setup',pl,ml,grid,checks,save,reset,status);
+}
+document.head.append(el('style',{textContent:'#rxSheet{display:none}.rxs{background:#fff;color:#000;font:12px/1.4 Arial,"Noto Sans Bengali",sans-serif;overflow-wrap:anywhere}.rxs div{white-space:pre-wrap}.rxs .b{margin:0 auto 2mm;padding:5px}.rxs .cols{display:flex;gap:2mm;justify-content:center;align-items:stretch}.rxs .cols>.b{margin:0 0 2mm}.rxs .box{border:1px solid #999}.rxs .head{text-align:center}.rxs .pt{display:flex;justify-content:space-between;gap:8px}@media print{html body>:not(#rxSheet):not(#_){display:none!important}body>#rxSheet{display:block!important}html,body{margin:0;padding:0;background:#fff}}'}));
+const host=el('div',{id:'rxSheet'});document.body.append(host);const pageStyle=el('style');document.head.append(pageStyle);
+function buildSheet(noHead){
+ calc();const L=getLayout(),pad=currentPad(),size=PAPER[L.paper]||PAPER.A4,m=L.margin/10,k=Math.min(1,(size[0]-2*m)/L.pageWidth,(size[1]-2*m-.2)/L.pageHeight),cm=v=>(v*k).toFixed(2)+'cm';
+ const box=(cls,w,h,txt='')=>{const d=el('div',{className:'b '+cls,textContent:txt});d.style.cssText='box-sizing:border-box;width:'+cm(L[w])+';min-height:'+cm(L[h]);return d;},val=id=>$(id).value.trim();
+ const section=(parent,label,txt)=>{if(!txt)return;const d=el('div');d.append(el('b',{textContent:label+': '}),txt);parent.append(d);};
+ const sheet=el('div',{className:'rxs'});sheet.style.cssText='width:'+cm(L.pageWidth)+';margin:auto;font-size:'+(12*k).toFixed(1)+'px';
+ const head=box('head'+(noHead?'':' box'),'headerWidth','headerHeight',noHead?'':[pad.header,pad.doctor,[pad.address,pad.phone].filter(Boolean).join(' · ')].filter(Boolean).join('\n'));
+ const pt=box('pt box','patientWidth','patientHeight');pt.append(el('div',{textContent:['Name: '+val('name'),'Age: '+val('age')+'  '+val('sex'),val('mobile'),val('address')].filter(Boolean).join('\n')}),el('div',{textContent:'Date: '+val('date')+'\nReg: '+val('reg')+'\nVisit: '+val('visit')}));
+ const left=box('box','clinicalWidth','clinicalHeight');section(left,'Diagnosis',val('dx'));section(left,'C/C',val('cc'));section(left,'O/E',val('oe'));section(left,'Investigations',val('ix'));section(left,'Drug history',val('dh'));if(L.past)section(left,'Past history',val('past'));if(L.present)section(left,'Present history',val('present'));if(L.notes)section(left,'Notes',val('notes'));if(L.edd){const e=$('calc').textContent.match(/EDD: (\S+)/);section(left,'EDD',e?e[1]:'');}
+ const right=box('box','rxWidth','rxHeight'),rx=$('editor').cloneNode(true);rx.removeAttribute('id');rx.removeAttribute('contenteditable');rx.style.cssText='white-space:normal';rx.querySelectorAll('button,.noprint,script,style,iframe,object').forEach(n=>n.remove());rx.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(a.name.startsWith('on'))n.removeAttribute(a.name);}));right.append(el('b',{textContent:'℞'}),rx);section(right,'পরামর্শ',val('advice'));section(right,'পরবর্তী সাক্ষাৎ',val('follow'));
+ const cols=el('div',{className:'cols'});cols.append(left,right);sheet.append(head,pt,cols,box('head','footerWidth','footerHeight',noHead?'':pad.footer||''));pageStyle.textContent='@page{size:'+L.paper+';margin:'+L.margin+'mm}';return sheet;
+}
+printRx=noHead=>{host.replaceChildren(buildSheet(noHead));window.print();};
+$('view').onclick=()=>{const sheet=buildSheet(false),wrap=el('div');wrap.append(sheet);wrap.style.overflow='auto';show('প্রিভিউ',wrap);sheet.style.zoom=Math.min(1,wrap.clientWidth/sheet.offsetWidth);};
+drawRecords=searchSaved=>{
+ const q=searchSaved?$('savedSearch').value.trim().toLowerCase():'',rows=load('rx-records',[]).filter(r=>!q||[r.name,r.mobile,r.reg,r.dx,r.date].some(v=>String(v||'').toLowerCase().includes(q)));
+ const open=r=>{fill(r);closePage();scrollTo(0,0);};
+ $('records').replaceChildren(...rows.map(r=>{const li=item([r.name,r.date,r.dx].filter(Boolean).join(' · '),'খুলুন',()=>open(r));[['কপি',()=>{const date=today();open({...r,id:null,date,reg:registrationFor(date)});}],['প্রিন্ট',()=>{open(r);printRx(false);}],['ডিলিট',()=>{if(!confirm('এই প্রেসক্রিপশনটি স্থায়ীভাবে মুছবেন?'))return;if(!store('rx-records',load('rx-records',[]).filter(x=>x.id!==r.id)))return;if(currentId===r.id)currentId=null;drawRecords(searchSaved);}]].forEach(([t,f])=>li.append(el('button',{type:'button',textContent:t,onclick:f})));return li;}));
+};
+const oldDraw=drawMeds;drawMeds=()=>{oldDraw();$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const i=Number(line.dataset.rxMedication),remove=line.querySelector('[data-rx-medication-remove]');let tools=line.querySelector('[data-rx-tools]');if(!tools){tools=el('span',{className:'noprint',contentEditable:'false'});tools.dataset.rxTools='1';for(const d of [-1,1]){const b=el('button',{type:'button',textContent:d<0?'↑':'↓'});b.dataset.move=d;tools.append(b);}line.append(tools);if(remove)tools.append(remove);}tools.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{const j=i+Number(b.dataset.move);if(j<0||j>=meds.length)return;[meds[i],meds[j]]=[meds[j],meds[i]];drawMeds();});});};
+$('editor').addEventListener('input',()=>{$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const text=line.querySelector('[data-rx-medication-text]');if(!text)return;const copy=text.cloneNode(true);copy.querySelector('[data-rx-medication-number]')?.remove();meds[Number(line.dataset.rxMedication)]=copy.textContent.trim();});});
+drawMeds();$('menu').querySelector('[data-desk-page="Edit Header"]').onclick=openHeaderEditor;$('menu').querySelector('[data-desk-page="Page Setup"]').onclick=openPageSetup;
+})();
+</script>
 </body>
 </html>
