@@ -1210,12 +1210,12 @@ function patientValueHTML(template,value){
  let replaced=false;const walk=node=>[...node.childNodes].forEach(child=>{if(child.nodeType===Node.TEXT_NODE){if(!replaced&&child.textContent.trim()){child.textContent=value;replaced=true}else child.textContent=''}else walk(child)});
  walk(root);if(!replaced)root.append(document.createTextNode(value));return root.innerHTML;
 }
-function buildPatientDetails(config){
+function buildPatientDetails(config,includeOptionalEmpty=false){
  const grid=el('div',{className:'patient-details'});
  const items=(config||getPatientLayout()).slice().sort((a,b)=>a.order-b.order);
  items.forEach(item=>{
   const def=PATIENT_DETAIL_DEFS.find(x=>x.key===item.key);if(!def)return;
-  const value=patientDetailValue(item.key);if(!def.required&&!value)return;
+  const value=patientDetailValue(item.key);if(!def.required&&!value&&!includeOptionalEmpty)return;
   const cell=el('div',{className:'patient-detail','data-patient-detail':item.key});
   const span=Math.max(1,Math.min(12,Number(item.span)||1));cell.style.gridColumn=item.column!==undefined&&item.column!==null?Math.max(1,Math.min(13-span,Number(item.column)||1))+' / span '+span:'span '+span;
   const label=el('span',{className:'patient-detail-label'});label.innerHTML=cleanHeaderHTML(item.labelHtml||def.label);
@@ -1301,7 +1301,7 @@ function openHeaderEditor(){
  const pos=(node,key)=>{const p=draft.headerPositions[key]||{};node.style.position='relative';node.style.left=(Number(p.x)||0)+'mm';node.style.top=(Number(p.y)||0)+'mm';node.dataset.headerBlock=key};
  const attachBlock=(node,key)=>{if(!node)return;pos(node,key);node.contentEditable='true';node.spellcheck=true;node.classList.add('rx-direct-editable');node.addEventListener('focus',()=>setActive(node));node.addEventListener('pointerup',()=>{setActive(node);remember()});node.addEventListener('keyup',remember);node.addEventListener('input',()=>{remember();status.textContent='Unsaved edits · press Save to keep changes.'});const grip=el('button',{type:'button',className:'rx-move-handle',textContent:'⠿',title:'Drag to move'});grip.setAttribute('aria-label','Move '+key);grip.contentEditable='false';node.append(grip);const sizeGrip=el('button',{type:'button',className:'rx-block-resize',textContent:'↔',title:'Drag to resize width'});sizeGrip.contentEditable='false';node.append(sizeGrip);sizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,width:node.getBoundingClientRect().width/scale,pointerId:e.pointerId};sizeGrip.setPointerCapture(e.pointerId)});sizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();const w=Math.max(12,Math.min(180,resize.width+(e.clientX-resize.x)/scale));node.style.width=(w/pxPerMm)+'mm'});const sizeEnd=e=>{if(resize?.key===key&&resize.pointerId===e.pointerId){const p=draft.headerPositions[key]||{x:0,y:0};p.width=Math.round(node.getBoundingClientRect().width/scale/pxPerMm*10)/10;draft.headerPositions[key]=p;resize=null;status.textContent='Header block width changed · press Save.'}};sizeGrip.addEventListener('pointerup',sizeEnd);sizeGrip.addEventListener('pointercancel',sizeEnd);grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const p=draft.headerPositions[key]||{x:0,y:0};drag={key,x:e.clientX,y:e.clientY,baseX:Number(p.x)||0,baseY:Number(p.y)||0,pointerId:e.pointerId};grip.setPointerCapture(e.pointerId)});grip.addEventListener('pointermove',e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();const p=draft.headerPositions[key]||{x:0,y:0};p.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;p.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;draft.headerPositions[key]=p;node.style.left=p.x+'mm';node.style.top=p.y+'mm'});const finish=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Position changed · press Save.'}};grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish)};
  const buildPreview=()=>{
-  const sheet=buildSheet(false,layoutCopy(),false,draft,draft.patientLayout);
+  const sheet=buildSheet(false,layoutCopy(),false,draft,draft.patientLayout,true);
   sheet.classList.add('rx-direct-sheet');sheet.style.width=Number(layoutCopy().pageWidth)+'cm';sheet.style.minHeight=Number(layoutCopy().pageHeight)+'cm';sheet.style.maxWidth='none';sheet.style.transformOrigin='top left';
   const head=sheet.querySelector('.head:not(.footer)');
   if(head){
@@ -1365,7 +1365,7 @@ function openHeaderEditor(){
 }
 function layoutCopy(source){return {...getLayout(),...(source||{})};}
 function makeResizeHandle(key,edge){const h=el('div',{className:'rx-resize-handle '+edge,'aria-label':'Resize '+key,role:'slider'});h.dataset.resizeKey=key;h.dataset.resizeEdge=edge;h.tabIndex=0;return h;}
-function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutOverride){
+function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutOverride,includeOptionalPatientFields=false){
  calc();const L=layoutCopy(layoutOverride),pad=padOverride||currentPad(),cm=v=>Math.max(0.5,Number(v)||0)+'cm',val=id=>String($(id)?.value||'').trim();
  const box=(cls,w,h,txt)=>{const d=el('div',{className:'b '+cls});if(txt!==undefined&&txt!==null)d.textContent=txt;d.style.width=cm(L[w]);d.style.minHeight=cm(L[h]);d.dataset.widthKey=w;d.dataset.heightKey=h;if(interactive)d.append(makeResizeHandle(w,'e'),makeResizeHandle(h,'s'),makeResizeHandle(w+'|'+h,'se'));return d;};
  const addText=(p,label,text)=>{if(!text)return;const d=el('div',{className:'rx-line'});d.append(el('b',{textContent:label+': '}),document.createTextNode(text));p.append(d)};
@@ -1378,7 +1378,7 @@ function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutO
   const rich=el('div',{className:'rx-rich-output','data-header-block':'header'});rich.innerHTML=cleanHeaderHTML(pad.header||'');const hp=pad.headerPositions?.header||{};rich.style.position='relative';rich.style.left=(Number(hp.x)||0)+'mm';rich.style.top=(Number(hp.y)||0)+'mm';if(Number(hp.width)>0)rich.style.width=hp.width+'mm';head.append(rich);
   const meta=[pad.address,pad.phone].filter(Boolean).join(' · ');{const m=el('div',{className:'rx-header-meta','data-header-block':'meta'});m.innerHTML=cleanHeaderHTML(pad.metaHtml||meta);const mp=pad.headerPositions?.meta||{};m.style.position='relative';m.style.left=(Number(mp.x)||0)+'mm';m.style.top=(Number(mp.y)||0)+'mm';if(Number(mp.width)>0)m.style.width=mp.width+'mm';head.append(m)}
  }
- const patient=box('pt box','patientWidth','patientHeight');patient.append(buildPatientDetails(patientLayoutOverride||getPatientLayout()));
+ const patient=box('pt box','patientWidth','patientHeight');patient.append(buildPatientDetails(patientLayoutOverride||getPatientLayout(),includeOptionalPatientFields));
  const left=box('box clinical','clinicalWidth','clinicalHeight');
  addText(left,'Diagnosis',val('dx'));addText(left,'C/C',val('cc'));addText(left,'O/E',val('oe'));addText(left,'Investigations',val('ix'));addText(left,'Drug history',val('dh'));
  addText(left,'Past history',val('past'));addText(left,'Present history',val('present'));addText(left,'Note for Patient',val('patientNote'));
