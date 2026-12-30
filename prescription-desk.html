@@ -806,30 +806,113 @@ function openHeaderEditor(){
  const save=el('button',{type:'button',textContent:'Save header',onclick:()=>{const p={id:editing||'pad-'+Date.now(),isDefault:def.checked};Object.keys(inputs).forEach(k=>p[k]=inputs[k].value.trim());if(!p.name){status.textContent='Chamber name লিখুন।';return;}let pads=getPads();if(p.isDefault)pads=pads.map(x=>({...x,isDefault:false}));const i=pads.findIndex(x=>x.id===p.id);if(i<0)pads.push(p);else pads[i]=p;if(persist(pads)){editing=p.id;fillPadSelect(p.id);status.textContent='Saved.';}}});
  const add=el('button',{type:'button',textContent:'New chamber',onclick:()=>edit(null)});edit(currentPad());draw();show('Edit Header',form,defLabel,save,add,status,list);
 }
+function layoutCopy(source){return {...getLayout(),...(source||{})};}
+function makeResizeHandle(key,edge){const h=el('div',{className:'rx-resize-handle '+edge,'aria-label':'Resize '+key,role:'slider'});h.dataset.resizeKey=key;h.dataset.resizeEdge=edge;h.tabIndex=0;return h;}
+function buildSheet(noHead,layoutOverride,interactive){
+ calc();const L=layoutCopy(layoutOverride),pad=currentPad(),cm=v=>Math.max(0.5,Number(v)||0)+'cm',val=id=>String($(id)?.value||'').trim();
+ const box=(cls,w,h,txt)=>{const d=el('div',{className:'b '+cls});if(txt!==undefined&&txt!==null)d.textContent=txt;d.style.width=cm(L[w]);d.style.minHeight=cm(L[h]);d.dataset.widthKey=w;d.dataset.heightKey=h;if(interactive)d.append(makeResizeHandle(w,'e'),makeResizeHandle(h,'s'),makeResizeHandle(w+'|'+h,'se'));return d;};
+ const addText=(p,label,text)=>{if(!text)return;const d=el('div',{className:'rx-line'});d.append(el('b',{textContent:label+': '}),document.createTextNode(text));p.append(d)};
+ const sheet=el('div',{className:'rxs'});sheet.style.width=cm(L.pageWidth);sheet.style.minHeight=cm(L.pageHeight);
+ const headText=[pad.header,pad.doctor,[pad.address,pad.phone].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
+ const head=box('head'+(noHead?' nohead':' box'),'headerWidth','headerHeight',noHead?'':headText);
+ const patient=box('pt box','patientWidth','patientHeight'),pleft=el('div',{className:'rx-patient-left'}),pright=el('div',{className:'rx-patient-right'});
+ pleft.textContent=['Name: '+val('name'),'Age: '+val('age')+'  '+val('sex'),val('mobile'),val('address')].filter(Boolean).join('\n');
+ pright.textContent='Date: '+val('date')+'\nReg: '+val('reg')+'\nVisit: '+val('visit');patient.append(pleft,pright);
+ const left=box('box clinical','clinicalWidth','clinicalHeight');
+ addText(left,'Diagnosis',val('dx'));addText(left,'C/C',val('cc'));addText(left,'O/E',val('oe'));addText(left,'Investigations',val('ix'));addText(left,'Drug history',val('dh'));
+ if(L.past)addText(left,'Past history',val('past'));if(L.present)addText(left,'Present history',val('present'));if(L.notes)addText(left,'Notes',val('notes'));
+ if(L.edd){const e=$('calc').textContent.match(/EDD: (\S+)/);if(e)addText(left,'EDD',e[1]);}
+ const right=box('box prescription','rxWidth','rxHeight');right.append(el('b',{className:'rx-symbol',textContent:'℞'}));
+ const rx=$('editor').cloneNode(true);rx.removeAttribute('id');rx.removeAttribute('contenteditable');rx.className='rx-content';
+ rx.querySelectorAll('button,.noprint,script,style,iframe,object').forEach(n=>n.remove());
+ rx.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(a.name.startsWith('on'))n.removeAttribute(a.name)}));
+ right.append(rx);addText(right,'পরামর্শ',val('advice'));addText(right,'পরবর্তী সাক্ষাৎ',val('follow'));
+ const cols=el('div',{className:'cols'});cols.append(left,right);
+ const footer=box('head footer','footerWidth','footerHeight',noHead?'':(pad.footer||''));sheet.append(head,patient,cols,footer);
+ if(interactive)sheet.append(makeResizeHandle('pageWidth|pageHeight','page-corner'));
+ const st=el('style');st.textContent='@page{size:'+L.paper+';margin:'+Number(L.margin||0)+'mm}';sheet.append(st);return sheet;
+}
+function layoutWarnings(L,sheet){
+ const size=PAPER[L.paper]||PAPER.A4,m=Number(L.margin||0)/10,issues=[];
+ if(Number(L.pageWidth)+2*m>size[0]+0.01)issues.push('Full Page width exceeds the selected paper’s printable width.');
+ if(Number(L.pageHeight)+2*m>size[1]+0.01)issues.push('Full Page height exceeds the selected paper’s printable height.');
+ if(Number(L.patientWidth)>Number(L.pageWidth)+0.01||Number(L.headerWidth)>Number(L.pageWidth)+0.01||Number(L.footerWidth)>Number(L.pageWidth)+0.01)issues.push('Header, Patient Info or Footer is wider than Full Page.');
+ if(Number(L.clinicalWidth)+Number(L.rxWidth)+0.2>Number(L.pageWidth)+0.01)issues.push('Clinical + Prescription widths exceed Full Page width.');
+ const v=Number(L.headerHeight)+Number(L.patientHeight)+Math.max(Number(L.clinicalHeight),Number(L.rxHeight))+Number(L.footerHeight)+0.6;
+ if(v>Number(L.pageHeight)+0.01)issues.push('Sections’ combined heights exceed Full Page height.');
+ if(sheet)sheet.querySelectorAll('.b').forEach(n=>{if(n.scrollHeight>n.clientHeight+4)issues.push('Some section text needs more height; it will expand rather than be cut off.')});
+ return [...new Set(issues)];
+}
 function openPageSetup(){
- const L=getLayout(),inputs={},grid=el('div',{className:'grid'});
- Object.keys(DIM).forEach((k,i)=>{const l=el('label',{textContent:LABELS[i]+' cm'});inputs[k]=el('input',{type:'number',step:'0.1',min:'0.5',max:'50',value:L[k]});l.append(inputs[k]);grid.append(l);});
- const paper=el('select');Object.keys(PAPER).forEach(k=>paper.append(new Option(k,k)));paper.value=L.paper;
- const margin=el('input',{type:'number',min:'0',max:'30',value:L.margin}),pl=el('label',{textContent:'Paper size'}),ml=el('label',{textContent:'Margin (mm)'});pl.append(paper);ml.append(margin);
- const checks=el('div',{className:'row'});INCLUDE.forEach(([k,t])=>{const c=el('input',{type:'checkbox',checked:L[k]}),l=el('label',{textContent:' '+t});l.prepend(c);inputs[k]=c;checks.append(l);});
- const status=el('p'),save=el('button',{type:'button',textContent:'Save page setup',onclick:()=>{const n={paper:paper.value,margin:Number(margin.value)};for(const k of Object.keys(DIM)){const v=Number(inputs[k].value);if(!(v>=.5&&v<=50)){status.textContent='০.৫ থেকে ৫০ cm-এর মধ্যে মান দিন।';return;}n[k]=v;}if(!(n.margin>=0&&n.margin<=30)){status.textContent='Margin ০–৩০ mm দিন।';return;}INCLUDE.forEach(([k])=>n[k]=inputs[k].checked);if(store('rx-layout',n))status.textContent='Saved on this device.';}});
- const reset=el('button',{type:'button',textContent:'Reset to default',onclick:()=>{if(store('rx-layout',{}))openPageSetup();}});show('Page Setup',pl,ml,grid,checks,save,reset,status);
+ const draft=layoutCopy(),inputs={},root=el('div',{className:'stack rx-page-setup'}),controls=el('div',{className:'grid rx-layout-controls'});
+ const paper=el('select');Object.keys(PAPER).forEach(k=>paper.append(new Option(k,k)));paper.value=draft.paper;
+ const margin=el('input',{type:'number',step:'1',min:'0',max:'30',value:draft.margin});
+ const pl=el('label',{textContent:'Paper size'}),ml=el('label',{textContent:'Margin (mm)'});pl.append(paper);ml.append(margin);controls.append(pl,ml);
+ Object.keys(DIM).forEach((k,i)=>{const l=el('label',{textContent:LABELS[i]+' (cm)'}),x=el('input',{type:'number',step:'0.1',min:'0.5',max:'50',value:draft[k]});inputs[k]=x;l.append(x);controls.append(l)});
+ const checks=el('div',{className:'row rx-layout-checks'});
+ INCLUDE.forEach(([k,t])=>{const c=el('input',{type:'checkbox',checked:!!draft[k]}),l=el('label',{textContent:' '+t});c.style.width='auto';l.prepend(c);inputs[k]=c;checks.append(l)});
+ const title=el('h3',{textContent:'Live Page Preview'}),help=el('p',{className:'subtle',textContent:'Drag the right edge to change width, the bottom edge to change height, or the corner to change both. Works with touch and mouse.'});
+ const wrap=el('div',{className:'rx-preview-wrap'}),stage=el('div',{className:'rx-preview-stage'}),warning=el('div',{className:'rx-layout-warning','aria-live':'polite'}),status=el('p',{className:'subtle','aria-live':'polite'});
+ const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save page setup'}),reset=el('button',{type:'button',textContent:'Reset to default'});actions.append(save,reset);
+ let preview=null,scale=1,resizeState=null;
+ const clamp=v=>Math.max(0.5,Math.min(50,Math.round(v*10)/10));
+ const syncInputs=()=>Object.keys(DIM).forEach(k=>inputs[k].value=Number(draft[k]).toFixed(1));
+ const refreshPreview=()=>{
+  if(!preview)return;
+  preview.style.width=Number(draft.pageWidth)+'cm';preview.style.minHeight=Number(draft.pageHeight)+'cm';
+  preview.querySelectorAll('.b').forEach(n=>{const wk=n.dataset.widthKey,hk=n.dataset.heightKey;if(wk)n.style.width=Number(draft[wk])+'cm';if(hk)n.style.minHeight=Number(draft[hk])+'cm'});
+  const available=Math.max(220,wrap.clientWidth-18),raw=preview.offsetWidth;scale=Math.min(1,available/raw);
+  preview.style.transform='scale('+scale+')';preview.style.transformOrigin='top left';stage.style.width=(raw*scale)+'px';stage.style.height=(preview.offsetHeight*scale)+'px';
+  const issues=layoutWarnings(draft,preview);warning.replaceChildren();
+  if(issues.length){warning.classList.add('has-warning');warning.append(el('strong',{textContent:'Layout warning'}),...issues.map(t=>el('div',{textContent:'• '+t})))}
+  else{warning.classList.remove('has-warning');warning.textContent='Layout fits the selected paper based on the configured section dimensions.'}
+ };
+ const render=()=>{preview=buildSheet(false,draft,true);stage.replaceChildren(preview);refreshPreview()};
+ Object.keys(DIM).forEach(k=>inputs[k].addEventListener('input',()=>{const n=Number(inputs[k].value);if(Number.isFinite(n)&&n>=0.5&&n<=50){draft[k]=clamp(n);render()}}));
+ paper.addEventListener('change',()=>{draft.paper=paper.value;render()});
+ margin.addEventListener('input',()=>{const n=Number(margin.value);if(Number.isFinite(n)&&n>=0&&n<=30){draft.margin=n;render()}});
+ INCLUDE.forEach(([k])=>inputs[k].addEventListener('change',()=>{draft[k]=inputs[k].checked;render()}));
+ const dimFor=(key,edge)=>key==='pageWidth|pageHeight'?(edge==='e'?'pageWidth':edge==='s'?'pageHeight':null):(key.includes('|')?(edge==='e'?key.split('|')[0]:edge==='s'?key.split('|')[1]:null):key);
+ stage.addEventListener('pointerdown',e=>{
+  const h=e.target.closest('.rx-resize-handle');if(!h)return;e.preventDefault();
+  const edge=h.dataset.resizeEdge,key=h.dataset.resizeKey,keys=(edge==='se'||edge==='page-corner')?key.split('|'):[dimFor(key,edge)],valid=keys.filter(Boolean);if(!valid.length)return;
+  resizeState={pointerId:e.pointerId,x:e.clientX,y:e.clientY,values:Object.fromEntries(valid.map(k=>[k,Number(draft[k])])),keys:valid};
+  try{h.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!resizeState||e.pointerId!==resizeState.pointerId)return;
+  const dx=(e.clientX-resizeState.x)/(37.795*scale),dy=(e.clientY-resizeState.y)/(37.795*scale);
+  resizeState.keys.forEach(k=>{draft[k]=clamp(resizeState.values[k]+(k.toLowerCase().includes('width')?dx:dy))});
+  syncInputs();refreshPreview();
+ });
+ const finish=e=>{if(resizeState&&e.pointerId===resizeState.pointerId)resizeState=null};
+ stage.addEventListener('pointerup',finish);stage.addEventListener('pointercancel',finish);
+ stage.addEventListener('keydown',e=>{
+  const h=e.target.closest('.rx-resize-handle');if(!h||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();
+  const key=h.dataset.resizeKey,edge=h.dataset.resizeEdge,step=e.shiftKey?1:0.1,keys=(edge==='se'||edge==='page-corner')?key.split('|'):[dimFor(key,edge)];
+  keys.filter(Boolean).forEach(k=>{const d=k.toLowerCase().includes('width')?((e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0)):((e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0));if(d)draft[k]=clamp(Number(draft[k])+d*step)});
+  syncInputs();refreshPreview();
+ });
+ save.onclick=()=>{
+  const n={paper:draft.paper,margin:Number(draft.margin)};
+  for(const k of Object.keys(DIM)){const v=Number(draft[k]);if(!(v>=0.5&&v<=50)){status.textContent='০.৫ থেকে ৫০ cm-এর মধ্যে প্রতিটি মান দিন।';return}n[k]=v}
+  if(!(n.margin>=0&&n.margin<=30)){status.textContent='Margin ০–৩০ mm দিন।';return}
+  INCLUDE.forEach(([k])=>n[k]=!!draft[k]);if(store('rx-layout',n))status.textContent='Saved on this device.';
+ };
+ reset.onclick=()=>{if(store('rx-layout',{}))openPageSetup()};
+ root.append(controls,checks,title,help,wrap,warning,actions,status);wrap.append(stage);show('Page Setup',root);render();
+ if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>{if(!resizeState)refreshPreview()});observer.observe(wrap)}
 }
-document.head.append(el('style',{textContent:'#rxSheet{display:none}.rxs{background:#fff;color:#000;font:12px/1.4 Arial,"Noto Sans Bengali",sans-serif;overflow-wrap:anywhere}.rxs div{white-space:pre-wrap}.rxs .b{margin:0 auto 2mm;padding:5px}.rxs .cols{display:flex;gap:2mm;justify-content:center;align-items:stretch}.rxs .cols>.b{margin:0 0 2mm}.rxs .box{border:1px solid #999}.rxs .head{text-align:center}.rxs .pt{display:flex;justify-content:space-between;gap:8px}@media print{html body>:not(#rxSheet):not(#_){display:none!important}body>#rxSheet{display:block!important}html,body{margin:0;padding:0;background:#fff}}'}));
-const host=el('div',{id:'rxSheet'});document.body.append(host);const pageStyle=el('style');document.head.append(pageStyle);
-function buildSheet(noHead){
- calc();const L=getLayout(),pad=currentPad(),size=PAPER[L.paper]||PAPER.A4,m=L.margin/10,k=Math.min(1,(size[0]-2*m)/L.pageWidth,(size[1]-2*m-.2)/L.pageHeight),cm=v=>(v*k).toFixed(2)+'cm';
- const box=(cls,w,h,txt='')=>{const d=el('div',{className:'b '+cls,textContent:txt});d.style.cssText='box-sizing:border-box;width:'+cm(L[w])+';min-height:'+cm(L[h]);return d;},val=id=>$(id).value.trim();
- const section=(parent,label,txt)=>{if(!txt)return;const d=el('div');d.append(el('b',{textContent:label+': '}),txt);parent.append(d);};
- const sheet=el('div',{className:'rxs'});sheet.style.cssText='width:'+cm(L.pageWidth)+';margin:auto;font-size:'+(12*k).toFixed(1)+'px';
- const head=box('head'+(noHead?'':' box'),'headerWidth','headerHeight',noHead?'':[pad.header,pad.doctor,[pad.address,pad.phone].filter(Boolean).join(' · ')].filter(Boolean).join('\n'));
- const pt=box('pt box','patientWidth','patientHeight');pt.append(el('div',{textContent:['Name: '+val('name'),'Age: '+val('age')+'  '+val('sex'),val('mobile'),val('address')].filter(Boolean).join('\n')}),el('div',{textContent:'Date: '+val('date')+'\nReg: '+val('reg')+'\nVisit: '+val('visit')}));
- const left=box('box','clinicalWidth','clinicalHeight');section(left,'Diagnosis',val('dx'));section(left,'C/C',val('cc'));section(left,'O/E',val('oe'));section(left,'Investigations',val('ix'));section(left,'Drug history',val('dh'));if(L.past)section(left,'Past history',val('past'));if(L.present)section(left,'Present history',val('present'));if(L.notes)section(left,'Notes',val('notes'));if(L.edd){const e=$('calc').textContent.match(/EDD: (\S+)/);section(left,'EDD',e?e[1]:'');}
- const right=box('box','rxWidth','rxHeight'),rx=$('editor').cloneNode(true);rx.removeAttribute('id');rx.removeAttribute('contenteditable');rx.style.cssText='white-space:normal';rx.querySelectorAll('button,.noprint,script,style,iframe,object').forEach(n=>n.remove());rx.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(a.name.startsWith('on'))n.removeAttribute(a.name);}));right.append(el('b',{textContent:'℞'}),rx);section(right,'পরামর্শ',val('advice'));section(right,'পরবর্তী সাক্ষাৎ',val('follow'));
- const cols=el('div',{className:'cols'});cols.append(left,right);sheet.append(head,pt,cols,box('head','footerWidth','footerHeight',noHead?'':pad.footer||''));pageStyle.textContent='@page{size:'+L.paper+';margin:'+L.margin+'mm}';return sheet;
-}
-printRx=noHead=>{host.replaceChildren(buildSheet(noHead));window.print();};
-$('view').onclick=()=>{const sheet=buildSheet(false),wrap=el('div');wrap.append(sheet);wrap.style.overflow='auto';show('প্রিভিউ',wrap);sheet.style.zoom=Math.min(1,wrap.clientWidth/sheet.offsetWidth);};
+const rxLayoutCss='#rxSheet{display:none}.rxs{position:relative;box-sizing:border-box;background:#fff;color:#111;font:12px/1.4 Arial,"Noto Sans Bengali",sans-serif;overflow:visible;overflow-wrap:anywhere;border:1px solid #9aa3ad;padding:0}.rxs *{box-sizing:border-box}.rxs .b{position:relative;flex:none;margin:0 auto 2mm;padding:5px;min-width:0;overflow:visible;white-space:pre-wrap;overflow-wrap:anywhere}.rxs .box{border:1px solid #999}.rxs .head{text-align:center}.rxs .pt{display:flex;justify-content:space-between;gap:8px}.rxs .cols{display:flex;gap:2mm;align-items:flex-start;justify-content:center}.rxs .rx-line{margin:0 0 3px;white-space:pre-wrap;overflow-wrap:anywhere}.rxs .rx-content{white-space:normal;overflow:visible;overflow-wrap:anywhere;color:#111;background:#fff}.rxs .rx-content [data-rx-medication]{color:#111!important;background:#fff!important}.rxs .rx-content button{display:none!important}.rxs .rx-symbol{display:block;margin-bottom:3px}.rxs .rx-resize-handle{position:absolute;z-index:20;background:#168d91;border:2px solid #fff;border-radius:7px;touch-action:none;user-select:none;-webkit-user-select:none}.rxs .rx-resize-handle.e{right:-9px;top:35%;width:18px;height:38px;cursor:ew-resize}.rxs .rx-resize-handle.s{left:35%;bottom:-9px;width:38px;height:18px;cursor:ns-resize}.rxs .rx-resize-handle.se,.rxs .rx-resize-handle.page-corner{right:-8px;bottom:-8px;width:22px;height:22px;cursor:nwse-resize}.rxs .rx-resize-handle.page-corner{background:#d18a25}.rx-preview-wrap{width:100%;max-height:72vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--panel2);overscroll-behavior:contain}.rx-preview-stage{position:relative;margin:0 auto}.rx-layout-controls{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.rx-layout-checks{align-items:center;gap:14px}.rx-layout-checks label{display:flex;align-items:center;gap:4px}.rx-layout-warning{padding:10px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px}.rx-layout-warning.has-warning{border-color:#d18a25;color:#a65f00;background:#d18a2512}.rx-page-setup h3{margin:8px 0 0;color:var(--accent)}.rx-page-setup button{min-height:42px}@media print{html,body{margin:0!important;padding:0!important;background:#fff!important}html body>:not(#rxSheet){display:none!important}body>#rxSheet{display:block!important;position:static!important}#rxSheet>.rxs{margin:0!important;transform:none!important;zoom:1!important}.rxs .rx-resize-handle{display:none!important}}';
+document.head.append(el('style',{textContent:rxLayoutCss}));
+const host=el('div',{id:'rxSheet'});document.body.append(host);
+function printRx(noHead){host.replaceChildren(buildSheet(!!noHead,getLayout(),false));window.print();}
+$('view').onclick=()=>{
+ const sheet=buildSheet(false,getLayout(),false),wrap=el('div',{className:'rx-preview-wrap'}),stage=el('div',{className:'rx-preview-stage'});
+ stage.append(sheet);wrap.append(stage);show('প্রিভিউ',wrap);
+ const scale=Math.min(1,Math.max(220,wrap.clientWidth-18)/sheet.offsetWidth);
+ sheet.style.transform='scale('+scale+')';sheet.style.transformOrigin='top left';stage.style.width=(sheet.offsetWidth*scale)+'px';stage.style.height=(sheet.offsetHeight*scale)+'px';
+};
 drawRecords=searchSaved=>{
  const q=searchSaved?$('savedSearch').value.trim().toLowerCase():'',rows=load('rx-records',[]).filter(r=>!q||[r.name,r.mobile,r.reg,r.dx,r.date].some(v=>String(v||'').toLowerCase().includes(q)));
  const open=r=>{fill(r);closePage();scrollTo(0,0);};
