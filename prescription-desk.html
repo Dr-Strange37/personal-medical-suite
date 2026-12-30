@@ -123,7 +123,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 .rx-direct-sheet .patient-details{display:block!important;position:relative!important;width:100%!important;min-height:28mm;gap:0!important;overflow:visible!important;}
 .rx-direct-sheet .patient-detail.rx-patient-direct{display:block!important;position:absolute!important;box-sizing:border-box!important;min-width:12mm!important;max-width:none!important;min-height:8mm!important;padding:2mm 9mm 2mm 2.5mm!important;touch-action:none!important;cursor:move;border:1.5px solid #087f79!important;border-radius:2px!important;background:#fff!important;color:#111!important;outline:1px solid #087f79!important;outline-offset:1px!important;overflow:visible!important;}
 .rx-direct-sheet .rx-patient-move,.rx-direct-sheet .rx-patient-resize{display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;touch-action:none!important;}
-.rx-direct-sheet .rx-patient-move{left:2px!important;top:2px!important;}.rx-direct-sheet .rx-patient-direct.rx-patient-overlap{border:2px solid #c62828!important;background:#fff0f0!important;outline-color:#c62828!important;}
+.rx-direct-sheet .rx-patient-move{left:2px!important;top:2px!important;}.rx-direct-sheet .rx-patient-direct.rx-patient-overlap{border:2px solid var(--accent)!important;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 22%,var(--panel)),color-mix(in srgb,var(--accent) 8%,var(--panel)))!important;outline-color:var(--accent)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)!important;}
  .rx-direct-sheet .rx-patient-resize{right:2px!important;bottom:2px!important;cursor:nwse-resize!important;touch-action:none!important;z-index:25!important;} .rx-direct-sheet .rx-patient-direct .patient-detail-label,.rx-direct-sheet .rx-patient-direct .patient-detail-value{position:relative;z-index:1;touch-action:pan-y;}
 .rx-direct-sheet .patient-detail-label,.rx-direct-sheet .patient-detail-value{display:inline;}
 @media print{.rx-move-handle,.rx-block-resize,.rx-block-height-resize,.rx-patient-move,.rx-patient-resize{display:none!important}}
@@ -146,6 +146,10 @@ html body nav#menu>button:hover{background:linear-gradient(135deg,color-mix(in s
 button.primary,.primary,.btn-primary{background:var(--teal-gradient);border-color:var(--accent);color:#062026;box-shadow:var(--teal-glow)}
 button.primary:hover,.primary:hover,.btn-primary:hover{filter:brightness(1.08)}
 
+
+/* Keep prescription editing highlights in the app's teal palette. */
+.rx-direct-preview-wrap{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 8%,var(--panel2)),var(--panel2) 58%,color-mix(in srgb,var(--accent) 5%,var(--panel2)))}
+.rx-preview-wrap{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 7%,var(--panel2)),var(--panel2) 65%,color-mix(in srgb,var(--accent) 4%,var(--panel2)))}
 </style>
 </head>
 <body>
