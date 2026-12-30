@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v142";
+const CACHE_VERSION = "v143";
 const CACHE_NAME = `medical-suite-${CACHE_VERSION}`;
 const APP_FILES = [
   "./",
@@ -6,13 +6,13 @@ const APP_FILES = [
   "./manifest.json",
   "./sw.js",
   "./modules.js?v=114",
-  "./prescription-desk.html?v=87",
+  "./prescription-desk.html?v=88",
   "./assets/shifa-mark.svg?v=141",
   "./assets/shifa-mark.jpg"
 ];
 const APP_SCOPE = new URL("./", self.registration.scope);
 const INDEX_URL = new URL("./index.html", APP_SCOPE).href;
-const DESK_URL = new URL("./prescription-desk.html?v=87", APP_SCOPE).href;
+const DESK_URL = new URL("./prescription-desk.html?v=88", APP_SCOPE).href;
 const DATA_PATH = new URL("./data/", APP_SCOPE).pathname;
 
 self.addEventListener("install", event => {
