@@ -189,7 +189,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 <dialog id="dlg"><h2 id="dt"></h2><div id="db" class="stack"></div><p><button onclick="closePage()">বন্ধ করুন</button></p></dialog>
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ['name','age','sex','mobile','address','reg','date','dx','cc','oe','ix','dh','past','present','notes','patientNote','advice','follow','fee','wt','ft','in','lmp','visit','last'];
+const FIELDS = ['name','age','sex','mobile','address','reg','date','dx','cc','oe','ix','dh','past','present','notes','patientNote','advice','follow','fee','wt','ft','in','lmp','visit','last','iu','zx','zIndicator'];
 let meds = [], currentId = null;
 let calcResults={bmr:'',insulin:'',zscore:''};
 
@@ -360,15 +360,24 @@ function calcAutomatic(){
   prompts.push('Insulin: Enter weight and the prescribed units/kg/day. No default dose is used.');
  }
  const indicator=String($('zIndicator')?.value||''),measurementText=String($('zx').value||'').trim();
- if(indicator||measurementText){
+ if(!indicator&&!measurementText){
+  prompts.push('Z-score: Choose an indicator and enter its measurement. Official WHO LMS tables are not installed offline; no result will be estimated.');
+ }else{
   const ageMonths=age===null?null:Math.round(age*12);
   if(ageMonths===null||!['Male','Female'].includes(sex))prompts.push('Z-score: Enter a valid age and select Male or Female; no chart is guessed.');
   else if(!measurementText||!Number.isFinite(Number(measurementText))||Number(measurementText)<=0)prompts.push('Z-score: Enter a valid measurement for the selected indicator.');
   else{
-   const files=indicator==='bmi'
-    ?(ageMonths<=60?'bfa-boys-zscore-expanded-tables.xlsx and bfa-girls-zscore-expanded-tables.xlsx (0–5 years); ':'bmi-boys-z-who-2007-exp.xlsx and bmi-girls-z-who-2007-exp.xlsx (5–19 years); ')
-    : 'the official WHO expanded z-score XLSX tables for '+({wfa:'Weight-for-age',hfa:'Length/height-for-age',wfh:'Weight-for-length/height'}[indicator]||'the selected indicator')+' for the patient sex and age range; ';
-   prompts.push('Z-score not calculated: official WHO LMS tables are not installed offline. Download '+files+'then add the original WHO tables locally. No values are estimated.');
+   const rangeError=indicator==='bmi'&&ageMonths>228?'BMI-for-age WHO references cover birth to 19 years.':
+    indicator==='wfa'&&ageMonths>120?'WHO weight-for-age references cover birth to 10 years.':
+    indicator==='hfa'&&ageMonths>228?'WHO height-for-age references cover birth to 19 years.':
+    indicator==='wfh'&&ageMonths>60?'WHO weight-for-length/height references cover birth to 5 years.':'';
+   if(rangeError)prompts.push('Z-score: '+rangeError+' No result calculated.');
+   else{
+    const files=indicator==='bmi'
+     ?(ageMonths<=60?'bfa-boys-zscore-expanded-tables.xlsx and bfa-girls-zscore-expanded-tables.xlsx (0–5 years); ':'bmi-boys-z-who-2007-exp.xlsx and bmi-girls-z-who-2007-exp.xlsx (5–19 years); ')
+     : 'the official WHO expanded z-score XLSX tables for '+({wfa:'Weight-for-age',hfa:'Length/height-for-age',wfh:'Weight-for-length/height'}[indicator]||'the selected indicator')+' for the patient sex and age range; ';
+    prompts.push('Z-score not calculated: official WHO LMS tables are not installed offline. Download '+files+'then add the original WHO tables locally. No values are estimated.');
+   }
   }
  }
  const lines=[];
@@ -1242,8 +1251,9 @@ function buildSheet(noHead,layoutOverride,interactive,padOverride){
   const meta=[pad.address,pad.phone].filter(Boolean).join(' · ');if(meta){const m=el('div',{className:'rx-header-meta',textContent:meta});head.append(m)}
  }
  const patient=box('pt box','patientWidth','patientHeight'),pleft=el('div',{className:'rx-patient-left'}),pright=el('div',{className:'rx-patient-right'});
- pleft.textContent=['Name: '+val('name'),'Age: '+val('age')+'  '+val('sex'),val('mobile'),val('address')].filter(Boolean).join('\n');
- pright.textContent='Date: '+val('date')+'\nReg: '+val('reg')+'\nVisit: '+val('visit');patient.append(pleft,pright);
+ const ageSex=[val('age'),val('sex')].filter(Boolean).join(' · ');
+ pleft.textContent=[val('name')?'Name: '+val('name'):'',ageSex?'Age: '+ageSex:'',val('mobile')?'Mobile: '+val('mobile'):'',val('address')?'Address: '+val('address'):''].filter(Boolean).join('\n');
+ pright.textContent=[val('date')?'Date: '+val('date'):'',val('reg')?'Reg: '+val('reg'):'',val('visit')?'Visit: '+val('visit'):''].filter(Boolean).join('\n');patient.append(pleft,pright);
  const left=box('box clinical','clinicalWidth','clinicalHeight');
  addText(left,'Diagnosis',val('dx'));addText(left,'C/C',val('cc'));addText(left,'O/E',val('oe'));addText(left,'Investigations',val('ix'));addText(left,'Drug history',val('dh'));
  addText(left,'Past history',val('past'));addText(left,'Present history',val('present'));addText(left,'Note for Patient',val('patientNote'));
