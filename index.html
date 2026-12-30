@@ -69,16 +69,15 @@
 .rx-writing-panel .card-head{margin-bottom:10px}
 .rx-writing-panel .clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .welcome{background:linear-gradient(115deg,#242b68 0%,#343d82 55%,#c91f35 100%);border-color:#59619a}
- .card,.stat{background:linear-gradient(145deg,var(--panel2) 0%,var(--panel) 68%,#151b36 100%);border-color:var(--line)}
- .stat-icon,.avatar,.patient-avatar{background:linear-gradient(145deg,var(--panel2),var(--accent2));color:#fff}
- .nav button.active{background:linear-gradient(100deg,#343d82 0%,var(--panel2) 78%);box-shadow:inset 3px 0 var(--accent)}
- .primary{background:linear-gradient(115deg,var(--accent) 0%,var(--accent2) 100%);box-shadow:0 4px 12px #c91f3533}
- .secondary,.quick button,.small-btn{background:linear-gradient(135deg,var(--panel2),var(--panel))}
- .theme-btn,.mobile-menu{background:linear-gradient(135deg,var(--panel),var(--panel2))}
- [data-theme="light"] .card,[data-theme="light"] .stat{background:linear-gradient(145deg,#fff 0%,#f6f7fb 70%,#eceef7 100%)}
- [data-theme="light"] .nav button.active{background:linear-gradient(100deg,#f7dfe4 0%,#f0f2f9 85%)}
- [data-theme="light"] .secondary,[data-theme="light"] .quick button,[data-theme="light"] .small-btn{background:linear-gradient(135deg,#fff,#f0f2f9)}
- [data-theme="light"] .theme-btn,[data-theme="light"] .mobile-menu{background:linear-gradient(135deg,#fff,#f0f2f9)}
+.card,.stat{background:linear-gradient(145deg,var(--panel2) 0%,var(--panel) 68%,var(--sidebar) 100%);border-color:var(--line)}
+.stat-icon,.avatar,.patient-avatar{background:linear-gradient(145deg,var(--panel2),var(--accent2));color:#fff}
+.nav button.active{background:linear-gradient(100deg,var(--panel2) 0%,var(--panel) 100%);box-shadow:inset 3px 0 var(--accent)}
+.primary{background:linear-gradient(115deg,var(--accent) 0%,var(--accent2) 100%);box-shadow:0 4px 12px #c91f3533}
+.secondary,.quick button,.small-btn{background:linear-gradient(135deg,var(--panel2),var(--panel))}
+.theme-btn,.mobile-menu{background:linear-gradient(135deg,var(--panel),var(--panel2))}
+[data-theme="light"] .card,[data-theme="light"] .stat{background:linear-gradient(145deg,#fff 0%,var(--panel2) 100%)}
+[data-theme="light"] .nav button.active{background:linear-gradient(100deg,#f0f2f9 0%,#fff 100%)}
+[data-theme="light"] .secondary,[data-theme="light"] .quick button,[data-theme="light"] .small-btn,[data-theme="light"] .theme-btn,[data-theme="light"] .mobile-menu{background:linear-gradient(135deg,#fff,#f0f2f9)}
 @media(max-width:900px){.rx-workspace{grid-template-columns:1fr}.rx-workspace>.card-head,.rx-patient-lookup,.rx-patient-summary,.rx-patient-history,.rx-clinical-fields,.rx-writing-panel{grid-column:1;grid-row:auto}}
 @media(max-width:620px){.rx-writing-panel .clinical-grid{grid-template-columns:1fr}}
 
