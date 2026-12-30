@@ -58,6 +58,9 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
  .empty{display:none}
  #editor:empty{display:none}
 }
+
+.rx-header-editor .rx-rich-section{background:var(--panel);padding:10px}.rx-rich-toolbar{display:flex;flex-wrap:wrap;gap:5px;position:sticky;top:0;z-index:5;background:var(--panel);padding:6px;border:1px solid var(--line);border-radius:8px}.rx-rich-toolbar button{min-height:40px;min-width:40px;padding:6px;font-size:13px}.rx-rich-toolbar select{width:auto;min-width:100px;max-width:155px}.rx-color-tool{display:flex;align-items:center;gap:4px;font-size:11px}.rx-color-tool input{width:38px;height:38px;padding:2px}.rx-rich-area{min-height:135px;padding:12px;background:#fff;color:#111;border:1px solid #aab4c0;border-radius:8px;overflow:auto;white-space:normal}.rx-rich-area table{width:100%;border-collapse:collapse}.rx-rich-area td{padding:5px}.rx-header-preview{max-height:70vh;overflow:auto;background:var(--panel2);padding:10px;border:1px solid var(--line);border-radius:8px}.rx-header-preview-page .rxs{width:100%!important}.rx-header-preview-page .rxs .b{width:100%!important}.rx-header-preview-page .rxs .cols{display:none}.rx-logo-controls{padding:10px}.rx-logo-wrap{margin-bottom:4px}.rx-rich-output{white-space:normal;overflow-wrap:anywhere}.rx-rich-output table{width:100%;border-collapse:collapse}.rx-rich-output td,.rx-rich-output th{padding:2px 4px;vertical-align:top}.rx-header-meta{margin-top:3px;text-align:center}.rxs .head{padding:5px}.rxs .footer{padding:5px}.rxs .rx-rich-output *{max-width:100%}
+@media print{.rxs,.rxs *{-webkit-print-color-adjust:exact;print-color-adjust:exact}.rxs .head,.rxs .footer{color:#111;background:#fff}.rxs .rx-rich-output{color:inherit}}
 </style>
 </head>
 <body>
@@ -795,26 +798,142 @@ const defaultPad=()=>getPads().find(p=>p.isDefault)||getPads()[0],currentPad=()=
 function fillPadSelect(v){$('rxPad').replaceChildren(...getPads().map(p=>new Option(p.name,p.id)));$('rxPad').value=getPads().some(p=>p.id===v)?v:defaultPad().id;}
 const padLabel=el('label',{textContent:'Chamber / Pad'});padLabel.append(el('select',{id:'rxPad'}));$('patient').insertBefore(padLabel,$('patient').querySelector('.date-line'));FIELDS.push('rxPad');
 const oldFill=fill;fill=r=>{fillPadSelect(r.rxPad);oldFill(r);fillPadSelect(r.rxPad);};fillPadSelect();
+function cleanHeaderHTML(input){
+ const parsed=new DOMParser().parseFromString('<div>'+String(input||'')+'</div>','text/html'),root=parsed.body.firstElementChild;
+ const allowed=new Set(['DIV','P','BR','SPAN','B','STRONG','I','EM','U','S','STRIKE','UL','OL','LI','SUP','SUB','HR','TABLE','TBODY','TR','TD','TH','FONT']);
+ const clean=node=>{
+  [...node.childNodes].forEach(child=>{
+   if(child.nodeType===Node.TEXT_NODE)return;
+   if(child.nodeType!==Node.ELEMENT_NODE){child.remove();return}
+   if(!allowed.has(child.tagName)){clean(child);child.replaceWith(...child.childNodes);return}
+   [...child.attributes].forEach(a=>{
+    const k=a.name.toLowerCase(),v=a.value;
+    if(k==='style'){
+     const safe=v.split(';').map(x=>x.trim()).filter(x=>/^(color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-align|line-height|vertical-align)\s*:/i.test(x)&&!/(url|expression|javascript)/i.test(x));
+     if(safe.length)child.setAttribute('style',safe.join(';'));else child.removeAttribute('style');
+    }else if(k==='colspan'&&child.tagName==='TD'||k==='rowspan'&&child.tagName==='TD'){if(!/^\d{1,2}$/.test(v))child.removeAttribute(k)}
+    else child.removeAttribute(k);
+   });
+   clean(child);
+  });
+ };
+ clean(root);return root.innerHTML;
+}
 function openHeaderEditor(){
- let editing=currentPad().id;const inputs={},form=el('div',{className:'stack'});
- [['name','Chamber / clinic name','input'],['doctor','Doctor / qualification / BMDC','input'],['header','Pad header','textarea'],['address','Address','input'],['phone','Contact number','input'],['footer','Footer / note','textarea']].forEach(([k,t,tag])=>{const l=el('label',{textContent:t});inputs[k]=el(tag);l.append(inputs[k]);form.append(l);});
- const def=el('input',{type:'checkbox'}),defLabel=el('label',{textContent:' Default chamber'});def.style.width='auto';defLabel.prepend(def);
- const status=el('p'),list=el('div',{className:'stack'});
- const edit=p=>{editing=p?p.id:null;Object.keys(inputs).forEach(k=>inputs[k].value=p?.[k]||'');def.checked=!!p?.isDefault;};
- const persist=pads=>{if(!pads.some(p=>p.isDefault))pads[0].isDefault=true;if(!store('rx-pads',pads))return false;fillPadSelect($('rxPad').value);draw();return true;};
- const draw=()=>list.replaceChildren(...getPads().map(p=>{const row=el('div',{className:'row'});row.append(el('strong',{textContent:p.name+(p.isDefault?' · Default':'')}),el('button',{type:'button',textContent:'Edit',onclick:()=>edit(p)}));if(getPads().length>1)row.append(el('button',{type:'button',textContent:'Delete',onclick:()=>{if(confirm('Delete this chamber header?')&&persist(getPads().filter(x=>x.id!==p.id)))edit(defaultPad());}}));return row;}));
- const save=el('button',{type:'button',textContent:'Save header',onclick:()=>{const p={id:editing||'pad-'+Date.now(),isDefault:def.checked};Object.keys(inputs).forEach(k=>p[k]=inputs[k].value.trim());if(!p.name){status.textContent='Chamber name লিখুন।';return;}let pads=getPads();if(p.isDefault)pads=pads.map(x=>({...x,isDefault:false}));const i=pads.findIndex(x=>x.id===p.id);if(i<0)pads.push(p);else pads[i]=p;if(persist(pads)){editing=p.id;fillPadSelect(p.id);status.textContent='Saved.';}}});
- const add=el('button',{type:'button',textContent:'New chamber',onclick:()=>edit(null)});edit(currentPad());draw();show('Edit Header',form,defLabel,save,add,status,list);
+ let editing=currentPad().id;
+ const pads=getPads(),initial=currentPad();
+ const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null};
+ const root=el('div',{className:'stack rx-header-editor'});
+ const title=el('h3',{textContent:'Rich Header & Footer Editor'});
+ const status=el('p',{className:'subtle','aria-live':'polite'});
+ const selector=el('select');pads.forEach(p=>selector.append(new Option(p.name,p.id)));selector.value=editing;
+ const newButton=el('button',{type:'button',textContent:'New chamber'});
+ const deleteButton=el('button',{type:'button',textContent:'Delete chamber'});
+ const defaultButton=el('button',{type:'button',textContent:'Set as default'});
+ const name=el('input',{value:draft.name||'',placeholder:'Chamber / clinic name'});
+ const doctor=el('input',{value:draft.doctor||'',placeholder:'Doctor / qualification / BMDC'});
+ const address=el('input',{value:draft.address||'',placeholder:'Address'});
+ const phone=el('input',{value:draft.phone||'',placeholder:'Contact number'});
+ const fields=el('div',{className:'grid'});[['Chamber name',name],['Doctor / qualification',doctor],['Address',address],['Contact number',phone]].forEach(([t,x])=>{const l=el('label',{textContent:t});l.append(x);fields.append(l)});
+ const makeEditor=(label,html)=>{
+  const section=el('section',{className:'rx-rich-section stack'}),heading=el('h3',{textContent:label}),bar=el('div',{className:'rx-rich-toolbar'});
+  const area=el('div',{className:'rx-rich-area',contentEditable:'true',spellcheck:true});
+  area.innerHTML=cleanHeaderHTML(html||'');
+  const range={value:null};
+  const remember=()=>{const s=getSelection();if(s&&s.rangeCount&&area.contains(s.anchorNode))range.value=s.getRangeAt(0).cloneRange()};
+  const restore=()=>{area.focus();if(range.value&&area.contains(range.value.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(range.value)}};
+  const command=(cmd,value=null)=>{restore();document.execCommand(cmd,false,value);remember();area.dispatchEvent(new Event('input',{bubbles:true}))};
+  const btn=(label,cmd)=>{const b=el('button',{type:'button',textContent:label,title:cmd});b.onpointerdown=e=>{e.preventDefault();remember()};b.onclick=()=>command(cmd);bar.append(b)};
+  const select=(label,opts,fn)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option(label,''));opts.forEach(([t,v])=>s.append(new Option(t,v)));s.onpointerdown=remember;s.onchange=()=>{if(s.value){restore();fn(s.value);remember();area.dispatchEvent(new Event('input',{bubbles:true}));s.value=''}};bar.append(s)};
+  btn('B','bold');btn('I','italic');btn('U','underline');btn('S̶','strikeThrough');
+  select('Font family',[['Arial','Arial'],['Times New Roman','Times New Roman'],['Georgia','Georgia'],['Verdana','Verdana'],['Courier New','Courier New'],['Noto Sans Bengali','Noto Sans Bengali']],v=>command('fontName',v));
+  select('Font size',[['Smaller','2'],['Normal','3'],['Larger','5'],['Very large','6']],v=>command('fontSize',v));
+  btn('A−','decreaseFontSize');btn('A+','increaseFontSize');
+  const color=(label,cmd)=>{const l=el('label',{className:'rx-color-tool',textContent:label}),i=el('input',{type:'color',value:cmd==='foreColor'?'#111111':'#ffff00'});i.onpointerdown=remember;i.oninput=()=>{restore();document.execCommand(cmd,false,i.value);remember();area.dispatchEvent(new Event('input',{bubbles:true}))};l.append(i);bar.append(l)};
+  color('Text','foreColor');color('Highlight','hiliteColor');
+  btn('Left','justifyLeft');btn('Centre','justifyCenter');btn('Right','justifyRight');btn('Justify','justifyFull');
+  select('Line spacing',[['Single','1.0'],['1.15','1.15'],['1.5','1.5'],['Double','2']],v=>{restore();const s=getSelection();if(s&&s.rangeCount){let n=s.getRangeAt(0).commonAncestorContainer;if(n.nodeType===3)n=n.parentElement;const block=n.closest('p,div,li')||n;block.style.lineHeight=v}});
+  btn('• List','insertUnorderedList');btn('1. List','insertOrderedList');btn('x²','superscript');btn('x₂','subscript');btn('―','insertHorizontalRule');
+  btn('Undo','undo');btn('Redo','redo');btn('Clear format','removeFormat');
+  const table=el('button',{type:'button',textContent:'2-column table'});table.onpointerdown=e=>{e.preventDefault();remember()};table.onclick=()=>{restore();document.execCommand('insertHTML',false,'<table style="width:100%;border-collapse:collapse"><tbody><tr><td style="width:50%;vertical-align:top;border:0">Doctor details</td><td style="width:50%;vertical-align:top;border:0;text-align:right">Chamber details</td></tr></tbody></table>');remember();area.dispatchEvent(new Event('input',{bubbles:true}))};bar.append(table);
+  section.append(heading,bar,area);
+  area.addEventListener('keyup',remember);area.addEventListener('mouseup',remember);area.addEventListener('input',()=>{remember();render()});
+  area.addEventListener('paste',e=>{e.preventDefault();const text=e.clipboardData?.getData('text/plain')||'';document.execCommand('insertText',false,text)});
+  return {section,area};
+ };
+ const header=makeEditor('Header',draft.header||''),footer=makeEditor('Footer',draft.footer||'');
+ const logoSection=el('section',{className:'stack rx-logo-controls'}),logoTitle=el('h3',{textContent:'Logo'});
+ const upload=el('input',{type:'file',accept:'image/*'}),logoSize=el('input',{type:'number',min:'1',max:'100',step:'1',value:draft.logo?.width||24});
+ const placement=el('select');[['Left','left'],['Centre','center'],['Right','right']].forEach(([t,v])=>placement.append(new Option(t,v)));placement.value=draft.logo?.align||'left';
+ const removeLogo=el('button',{type:'button',textContent:'Remove logo'});
+ const logoRow=el('div',{className:'grid'});[['Upload / replace logo',upload],['Logo width (mm)',logoSize],['Logo position',placement]].forEach(([t,x])=>{const l=el('label',{textContent:t});l.append(x);logoRow.append(l)});logoSection.append(logoTitle,logoRow,removeLogo);
+ const previewTitle=el('h3',{textContent:'Live Page Preview'}),previewWrap=el('div',{className:'rx-header-preview'}),preview=el('div',{className:'rx-header-preview-page'});
+ const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),cancel=el('button',{type:'button',textContent:'Cancel'});
+ actions.append(save,cancel);
+ const padList=el('div',{className:'stack rx-pad-list'});
+ const syncDraft=()=>{draft.name=name.value;draft.doctor=doctor.value;draft.address=address.value;draft.phone=phone.value;draft.header=cleanHeaderHTML(header.area.innerHTML);draft.footer=cleanHeaderHTML(footer.area.innerHTML);draft.logo=draft.logo?{...draft.logo,width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value}:null};
+ const render=()=>{
+  syncDraft();preview.replaceChildren();
+  const sheet=buildSheet(false,getLayout(),false,draft);sheet.style.width='100%';sheet.style.minHeight='0';sheet.style.transform='none';
+  sheet.querySelectorAll('.b').forEach(n=>{n.style.width='100%';n.style.minHeight='0';n.style.margin='0 0 6px'});
+  preview.append(sheet);
+  const issues=[];const headBlock=sheet.querySelector('.head');if(headBlock&&headBlock.scrollHeight>Number(getLayout().headerHeight)*37.795)issues.push('Header content may exceed the configured header height.');
+  const footBlock=sheet.querySelector('.footer');if(footBlock&&footBlock.scrollHeight>Number(getLayout().footerHeight)*37.795)issues.push('Footer content may exceed the configured footer height.');
+  status.textContent=issues.join(' ')||'Preview updates instantly. Changes remain unsaved until you press Save.';
+ };
+ [name,doctor,address,phone,logoSize,placement].forEach(x=>x.addEventListener('input',render));
+ upload.onchange=async()=>{
+  const file=upload.files?.[0];if(!file)return;
+  if(!file.type.startsWith('image/')){status.textContent='Please choose an image file.';return}
+  try{
+   const bitmap=await createImageBitmap(file),scale=Math.min(1,480/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
+   canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+   canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+   draft.logo={data:canvas.toDataURL('image/webp',0.62),width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value};
+   render();status.textContent='Logo compressed for local storage. Press Save to keep it.';
+  }catch(e){status.textContent='Could not process this image. Try a smaller JPG or PNG.'}
+ };
+ removeLogo.onclick=()=>{draft.logo=null;upload.value='';render();status.textContent='Logo removed from this draft. Press Save to confirm.'};
+ const selectPad=p=>{
+  editing=p.id;Object.assign(draft,p);draft.logo=p.logo?{...p.logo}:null;
+  selector.value=p.id;name.value=p.name||'';doctor.value=p.doctor||'';address.value=p.address||'';phone.value=p.phone||'';
+  header.area.innerHTML=cleanHeaderHTML(p.header||'');footer.area.innerHTML=cleanHeaderHTML(p.footer||'');
+  logoSize.value=p.logo?.width||24;placement.value=p.logo?.align||'left';render();
+ };
+ selector.onchange=()=>{const p=getPads().find(x=>x.id===selector.value);if(p)selectPad(p)};
+ newButton.onclick=()=>{const p={id:'pad-'+Date.now(),name:'New chamber',doctor:'',header:'',address:'',phone:'',footer:'',logo:null,isDefault:false};editing=p.id;Object.assign(draft,p);name.value=p.name;doctor.value=address.value=phone.value='';header.area.innerHTML=footer.area.innerHTML='';logoSize.value=24;placement.value='left';selector.append(new Option(p.name,p.id));selector.value=p.id;render()};
+ deleteButton.onclick=()=>{if(getPads().length<2){status.textContent='At least one chamber header must remain.';return}if(!confirm('Delete this chamber header?'))return;const next=getPads().filter(p=>p.id!==editing);if(!next.some(p=>p.isDefault))next[0].isDefault=true;if(store('rx-pads',next)){selectPad(next.find(p=>p.isDefault));selector.querySelector('option[value="'+CSS.escape(editing)+'"]')?.remove();status.textContent='Chamber deleted.'}};
+ defaultButton.onclick=()=>{draft.isDefault=true;status.textContent='This chamber will become default when you press Save.'};
+ save.onclick=()=>{
+  syncDraft();if(!draft.name.trim()){status.textContent='Chamber name is required.';return}
+  let next=getPads().map(p=>({...p})),idx=next.findIndex(p=>p.id===editing);
+  if(idx<0)next.push({...draft});else next[idx]={...draft};
+  if(draft.isDefault)next=next.map(p=>({...p,isDefault:p.id===editing}));
+  if(!next.some(p=>p.isDefault))next[0].isDefault=true;
+  if(store('rx-pads',next)){fillPadSelect(editing);status.textContent='Saved successfully on this device.';drawPadList();$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'')}
+  else status.textContent='Save failed. Your previous saved header is unchanged.';
+ };
+ cancel.onclick=()=>{const saved=getPads().find(p=>p.id===editing)||defaultPad();selectPad(saved);status.textContent='Unsaved changes discarded.'};
+ const drawPadList=()=>{padList.replaceChildren(...getPads().map(p=>{const row=el('div',{className:'row'});row.append(el('strong',{textContent:p.name+(p.isDefault?' · Default':'')}),el('button',{type:'button',textContent:'Edit',onclick:()=>selectPad(p)}));return row}))};
+ selectPad(initial);drawPadList();
+ root.append(title,el('div',{className:'row'}),selector,newButton,fields,header.section,footer.section,logoSection,previewTitle,previewWrap,actions,status,padList,deleteButton,defaultButton);
+ previewWrap.append(preview);show('Edit Header',root);
 }
 function layoutCopy(source){return {...getLayout(),...(source||{})};}
 function makeResizeHandle(key,edge){const h=el('div',{className:'rx-resize-handle '+edge,'aria-label':'Resize '+key,role:'slider'});h.dataset.resizeKey=key;h.dataset.resizeEdge=edge;h.tabIndex=0;return h;}
-function buildSheet(noHead,layoutOverride,interactive){
- calc();const L=layoutCopy(layoutOverride),pad=currentPad(),cm=v=>Math.max(0.5,Number(v)||0)+'cm',val=id=>String($(id)?.value||'').trim();
+function buildSheet(noHead,layoutOverride,interactive,padOverride){
+ calc();const L=layoutCopy(layoutOverride),pad=padOverride||currentPad(),cm=v=>Math.max(0.5,Number(v)||0)+'cm',val=id=>String($(id)?.value||'').trim();
  const box=(cls,w,h,txt)=>{const d=el('div',{className:'b '+cls});if(txt!==undefined&&txt!==null)d.textContent=txt;d.style.width=cm(L[w]);d.style.minHeight=cm(L[h]);d.dataset.widthKey=w;d.dataset.heightKey=h;if(interactive)d.append(makeResizeHandle(w,'e'),makeResizeHandle(h,'s'),makeResizeHandle(w+'|'+h,'se'));return d;};
  const addText=(p,label,text)=>{if(!text)return;const d=el('div',{className:'rx-line'});d.append(el('b',{textContent:label+': '}),document.createTextNode(text));p.append(d)};
  const sheet=el('div',{className:'rxs'});sheet.style.width=cm(L.pageWidth);sheet.style.minHeight=cm(L.pageHeight);
- const headText=[pad.header,pad.doctor,[pad.address,pad.phone].filter(Boolean).join(' · ')].filter(Boolean).join('\n');
- const head=box('head'+(noHead?' nohead':' box'),'headerWidth','headerHeight',noHead?'':headText);
+ const head=box('head'+(noHead?' nohead':' box'),'headerWidth','headerHeight','');
+ if(!noHead){
+  if(pad.logo?.data){const logoWrap=el('div',{className:'rx-logo-wrap'});logoWrap.style.textAlign=pad.logo.align||'left';const img=el('img',{src:pad.logo.data,alt:'Chamber logo'});img.style.width=Math.max(1,Math.min(100,Number(pad.logo.width)||24))+'mm';img.style.maxHeight='35mm';img.style.objectFit='contain';logoWrap.append(img);head.append(logoWrap)}
+  const rich=el('div',{className:'rx-rich-output'});rich.innerHTML=cleanHeaderHTML(pad.header||'');
+  if(!rich.textContent.trim()&&!rich.children.length){rich.textContent=pad.doctor||''}
+  head.append(rich);
+  const meta=[pad.address,pad.phone].filter(Boolean).join(' · ');if(meta){const m=el('div',{className:'rx-header-meta',textContent:meta});head.append(m)}
+ }
  const patient=box('pt box','patientWidth','patientHeight'),pleft=el('div',{className:'rx-patient-left'}),pright=el('div',{className:'rx-patient-right'});
  pleft.textContent=['Name: '+val('name'),'Age: '+val('age')+'  '+val('sex'),val('mobile'),val('address')].filter(Boolean).join('\n');
  pright.textContent='Date: '+val('date')+'\nReg: '+val('reg')+'\nVisit: '+val('visit');patient.append(pleft,pright);
@@ -828,7 +947,7 @@ function buildSheet(noHead,layoutOverride,interactive){
  rx.querySelectorAll('*').forEach(n=>[...n.attributes].forEach(a=>{if(a.name.startsWith('on'))n.removeAttribute(a.name)}));
  right.append(rx);addText(right,'পরামর্শ',val('advice'));addText(right,'পরবর্তী সাক্ষাৎ',val('follow'));
  const cols=el('div',{className:'cols'});cols.append(left,right);
- const footer=box('head footer','footerWidth','footerHeight',noHead?'':(pad.footer||''));sheet.append(head,patient,cols,footer);
+ const footer=box('head footer','footerWidth','footerHeight','');if(!noHead){const richFooter=el('div',{className:'rx-rich-output'});richFooter.innerHTML=cleanHeaderHTML(pad.footer||'');footer.append(richFooter)}sheet.append(head,patient,cols,footer);
  if(interactive)sheet.append(makeResizeHandle('pageWidth|pageHeight','page-corner'));
  const st=el('style');st.textContent='@page{size:'+L.paper+';margin:'+Number(L.margin||0)+'mm}';sheet.append(st);return sheet;
 }
