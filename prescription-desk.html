@@ -129,12 +129,12 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 @media print{.rx-move-handle,.rx-block-resize,.rx-block-height-resize,.rx-patient-move,.rx-patient-resize{display:none!important}}
 
 /* Compact date controls in the prescription workspace */
-input[type="date"],input[type="time"],input[type="datetime-local"]{box-sizing:border-box;width:min(100%,170px);min-width:0;max-width:100%;height:40px;padding:7px 8px;font-size:14px}
-.date-field{width:160px;min-width:0;flex:0 1 160px}
+input[type="date"],input[type="time"],input[type="datetime-local"]{box-sizing:border-box;width:150px!important;min-width:0!important;max-width:100%!important;height:40px;-webkit-appearance:none;appearance:none;padding:7px 8px;font-size:14px}
+.date-field{width:150px;min-width:0;flex:0 1 150px}
 .date-field input{display:block;width:100%;min-width:0;max-width:100%}
 .date-line{flex-wrap:wrap}
 .date-actions{flex-wrap:wrap}
-@media(max-width:520px){.date-field{width:145px;flex-basis:145px}.date-line{align-items:flex-end;gap:8px}}
+@media(max-width:520px){.date-field{width:150px;flex-basis:150px}.date-line{align-items:flex-end;gap:8px}}
 </style>
 </head>
 <body>
