@@ -318,7 +318,7 @@ function medicineDisplayName(m){
  if(!strength)return [type,brand].filter(Boolean).join(' ');
  const escapeRegex=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  if(new RegExp('(?:^|\\s)'+escapeRegex(strength)+'$','i').test(brand))return [type,brand].filter(Boolean).join(' ');
- const unitless=strength.replace(/\\s*(?:mg|mcg|µg|g|kg|ml|l|iu|unit|units|%)\\s*$/i,'').trim();
+ const unitless=strength.replace(/\s*(?:mg|mcg|µg|g|kg|ml|l|iu|unit|units|%)\\s*$/i,'').trim();
  if(unitless&&unitless!==strength){
   const tail=new RegExp('(?:^|\\s)'+escapeRegex(unitless)+'$','i');
   if(tail.test(brand)){
@@ -340,7 +340,7 @@ function chooseDrug(m){
 }
 
 function normalizeMedicineKey(value){
- return String(value||'').toLowerCase().replace(/\\s+/g,' ').replace(/[.(),]/g,'').trim();
+ return String(value||'').toLowerCase().replace(/\s+/g,' ').replace(/[.(),]/g,'').trim();
 }
 function medicineSuggestionKey(m){
  return normalizeMedicineKey(medicineDisplayName(m));
