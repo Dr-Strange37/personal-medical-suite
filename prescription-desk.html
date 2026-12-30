@@ -44,12 +44,18 @@ li button{padding:2px 8px;margin-left:8px;font-size:13px}
 #letterhead{display:none}
 nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line);scrollbar-width:thin}
 nav button{width:auto;flex:0 0 auto;white-space:nowrap}
-/* Prescription Desk menu: static, high-visibility navigation on every screen. */
-html body nav#menu{display:grid!important;visibility:visible!important;opacity:1!important;position:relative;z-index:1000;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;width:100%;min-height:58px;overflow:visible!important;white-space:normal!important;align-items:stretch;background:var(--sidebar);border-bottom:2px solid var(--accent);}
-@media(min-width:560px){html body nav#menu{grid-template-columns:repeat(3,minmax(0,1fr));}}
-@media(min-width:900px){html body nav#menu{grid-template-columns:repeat(5,minmax(0,1fr));}}
-html body nav#menu>button{display:block!important;visibility:visible!important;opacity:1!important;width:100%!important;min-width:0;min-height:44px;padding:9px 6px;flex:none;white-space:normal!important;overflow-wrap:anywhere;text-align:center;font-size:13px;line-height:1.25;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);}
+/* Compact five-item Prescription Desk menu with an in-frame, scrollable Others panel. */
+html body nav#menu{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:7px;width:100%;position:relative;z-index:1000;overflow:visible!important;white-space:normal!important;align-items:stretch;background:var(--sidebar);border-bottom:2px solid var(--accent);}
+html body nav#menu>button{display:block!important;width:100%!important;min-width:0;min-height:46px;padding:7px 3px;white-space:normal!important;overflow-wrap:anywhere;text-align:center;font-size:clamp(10px,1.55vw,13px);line-height:1.2;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);touch-action:manipulation;}
 html body nav#menu>button:focus-visible,html body nav#menu>button:hover{border-color:var(--accent);outline-color:var(--accent);}
+html body nav#menu>button[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:#062026;font-weight:750;}
+html body nav#menu>button[aria-expanded="true"]{border-color:var(--accent);}
+html body #othersMenu{position:absolute;z-index:1100;top:calc(100% + 3px);right:7px;width:min(420px,calc(100% - 14px));max-height:min(58vh,420px);max-height:min(58dvh,420px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 28px #0006;}
+html body #othersMenu[hidden]{display:none!important;}
+html body #othersMenu button{width:100%;min-width:0;min-height:44px;padding:8px 7px;text-align:center;white-space:normal;overflow-wrap:anywhere;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);touch-action:manipulation;}
+html body #othersMenu button[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:#062026;font-weight:750;}
+@media(max-width:380px){html body #othersMenu{grid-template-columns:1fr;}}
+
 main{max-width:1400px;padding-top:0}main.page-mode>:not(#pageHost):not(#letterhead){display:none!important}
 .page-host{padding:0 2px 12px}.page-host[hidden]{display:none}.page-heading{display:flex;align-items:center;justify-content:flex-end;gap:12px;border:0;padding:0;margin:0}.page-heading h2{display:none}.page-heading button{white-space:nowrap}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
@@ -84,16 +90,19 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 </head>
 <body>
 <nav id="menu" aria-label="Prescription Desk menu">
- <button type="button" data-desk-page="New Prescription">New Prescription</button>
+ <button type="button" data-desk-page="New Prescription" aria-current="page">New Prescription</button>
  <button type="button" data-desk-page="All Prescriptions">All Prescriptions</button>
  <button type="button" data-desk-page="Saved Prescriptions">Saved Prescriptions</button>
- <button type="button" data-desk-page="Drug Database">Drug Database</button>
  <button type="button" data-desk-page="Templates">Templates</button>
- <button type="button" data-desk-page="Appointments">Appointments</button>
- <button type="button" data-desk-page="Payments">Payments</button>
- <button type="button" data-desk-page="Edit Header">Edit Header</button>
- <button type="button" data-desk-page="Page Setup">Page Setup</button>
- <button type="button" data-desk-page="SMS">SMS</button>
+ <button type="button" id="othersToggle" aria-expanded="false" aria-controls="othersMenu">Others</button>
+ <div id="othersMenu" role="group" aria-label="Other Prescription Desk screens" hidden>
+  <button type="button" data-desk-page="Drug Database">Drug Database</button>
+  <button type="button" data-desk-page="Appointments">Appointments</button>
+  <button type="button" data-desk-page="Payments">Payments</button>
+  <button type="button" data-desk-page="Edit Header">Edit Header</button>
+  <button type="button" data-desk-page="Page Setup">Page Setup</button>
+  <button type="button" data-desk-page="SMS">SMS</button>
+ </div>
 </nav>
 <main>
  <div id="letterhead"></div>
@@ -1044,8 +1053,51 @@ const pages = {
   },
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
-const menuOrder=['New Prescription','All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','Page Setup','SMS'];
-menuOrder.forEach(t=>{const button=$('menu').querySelector(`[data-desk-page="${t}"]`);if(button)button.onclick=pages[t];});
+// The two newer editors are the active implementations; keep all existing screen actions.
+pages['Edit Header']=openHeaderEditor;
+pages['Page Setup']=openPageSetup;
+const primaryMenuPages=['New Prescription','All Prescriptions','Saved Prescriptions','Templates'];
+const othersMenu=$('othersMenu'),othersToggle=$('othersToggle'),menu=$('menu');
+const setActiveMenu=page=>{
+ const isOther=['Drug Database','Appointments','Payments','Edit Header','Page Setup','SMS'].includes(page);
+ menu.querySelectorAll('[data-desk-page]').forEach(button=>{
+  const active=button.dataset.deskPage===page;
+  if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+ });
+ if(isOther)othersToggle.setAttribute('aria-current','page');else othersToggle.removeAttribute('aria-current');
+};
+const closeOthers=()=>{othersMenu.hidden=true;othersToggle.setAttribute('aria-expanded','false')};
+const runMenuPage=page=>{
+ closeOthers();
+ const action=pages[page];if(!action)return;
+ action();
+ setActiveMenu(page);
+};
+primaryMenuPages.forEach(page=>{
+ const button=menu.querySelector(`[data-desk-page="${page}"]`);
+ if(button)button.addEventListener('click',()=>runMenuPage(page));
+});
+othersToggle.addEventListener('click',()=>{
+ const opening=othersMenu.hidden;
+ if(opening){othersMenu.hidden=false;othersToggle.setAttribute('aria-expanded','true');}
+ else closeOthers();
+});
+othersMenu.querySelectorAll('[data-desk-page]').forEach(button=>{
+ button.addEventListener('click',()=>runMenuPage(button.dataset.deskPage));
+});
+document.addEventListener('pointerdown',event=>{
+ if(!menu.contains(event.target))closeOthers();
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')closeOthers()});
+const originalShow=show;
+show=function(title,...nodes){
+ originalShow(title,...nodes);
+ const menuPage=['All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header'].includes(title)?title:(title.startsWith('Page Setup')?'Page Setup':'New Prescription');
+ setActiveMenu(menuPage);
+};
+const originalClosePage=closePage;
+closePage=function(){originalClosePage();setActiveMenu('New Prescription')};
+setActiveMenu('New Prescription');
 $('view').onclick = () => {
   const copy = document.querySelector('main').cloneNode(true);
   copy.querySelector('#pageHost')?.remove();
@@ -1457,7 +1509,7 @@ drawRecords=searchSaved=>{
 };
 const oldDraw=drawMeds;drawMeds=()=>{oldDraw();$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const i=Number(line.dataset.rxMedication),remove=line.querySelector('[data-rx-medication-remove]');let tools=line.querySelector('[data-rx-tools]');if(!tools){tools=el('span',{className:'noprint',contentEditable:'false'});tools.dataset.rxTools='1';for(const d of [-1,1]){const b=el('button',{type:'button',textContent:d<0?'↑':'↓'});b.dataset.move=d;tools.append(b);}line.append(tools);if(remove)tools.append(remove);}tools.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{const j=i+Number(b.dataset.move);if(j<0||j>=meds.length)return;[meds[i],meds[j]]=[meds[j],meds[i]];drawMeds();});});};
 $('editor').addEventListener('input',()=>{$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const text=line.querySelector('[data-rx-medication-text]');if(!text)return;const copy=text.cloneNode(true);copy.querySelector('[data-rx-medication-number]')?.remove();meds[Number(line.dataset.rxMedication)]=copy.textContent.trim();});});
-drawMeds();$('menu').querySelector('[data-desk-page="Edit Header"]').onclick=openHeaderEditor;$('menu').querySelector('[data-desk-page="Page Setup"]').onclick=openPageSetup;
+drawMeds();
 })();
 </script>
 </body>
