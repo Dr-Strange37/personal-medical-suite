@@ -1275,6 +1275,7 @@ function openHeaderEditor(){
  const cacheDraft=()=>{const p={...draft,logo:draft.logo?{...draft.logo}:null,headerPositions:{...(draft.headerPositions||{})}};delete p.patientLayout;pendingPads.set(editing,p)};
  const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null,patientLayout:getPatientLayout(),headerPositions:{...(initial.headerPositions||{})}};
  const pageLayout=layoutCopy();
+ draft.pageAreas={...(draft.pageAreas||{})};let pickedArea=null;
  const toolbar=el('div',{className:'rx-direct-toolbar','aria-label':'Formatting toolbar'});
  const chamber=el('select');chamber.setAttribute('aria-label','Chamber');pads.forEach(p=>chamber.append(new Option(p.name,p.id)));chamber.value=editing;
  const add=el('button',{type:'button',textContent:'＋',title:'New chamber'}),remove=el('button',{type:'button',textContent:'Delete chamber'});
@@ -1291,6 +1292,8 @@ function openHeaderEditor(){
  const align=el('select');align.setAttribute('aria-label','Alignment');[['Align',''],['Left','justifyLeft'],['Centre','justifyCenter'],['Right','justifyRight'],['Justify','justifyFull']].forEach(([t,v])=>align.append(new Option(t,v)));align.onpointerdown=keep;align.onchange=()=>{if(align.value)run(align.value);align.value=''};toolbar.append(align);
  const colorWrap=el('label',{className:'rx-color-button',textContent:'A ▾',title:'Text colour'}),color=el('input',{type:'color',value:'#111111','aria-label':'Choose text colour'});color.onpointerdown=keep;color.oninput=()=>run('foreColor',color.value);colorWrap.append(color);toolbar.append(colorWrap);
  button('↶','Undo',()=>run('undo'));button('↷','Redo',()=>run('redo'));
+ const lineSpace=el('select');lineSpace.setAttribute('aria-label','Line spacing');[['Line space',''],['1.0','1'],['1.2','1.2'],['1.4','1.4'],['1.7','1.7'],['2.0','2']].forEach(([t,v])=>lineSpace.append(new Option(t,v)));lineSpace.onchange=()=>{if(lineSpace.value){if(pickedArea){const node=areaNode(pickedArea);if(node){node.style.lineHeight=lineSpace.value;saveArea(pickedArea,node);status.textContent='Column line spacing changed · press Save.'}}else if(active){active.style.lineHeight=lineSpace.value;active.dispatchEvent(new Event('input',{bubbles:true}))}}lineSpace.value=''};toolbar.append(lineSpace);
+ button('2 columns','Insert two columns',()=>insertColumns(2));button('3 columns','Insert three columns',()=>insertColumns(3));button('Rename field','Change patient field label',renamePatientField);
  const logoButton=el('label',{className:'rx-logo-button',textContent:'Logo',title:'Upload or replace logo'}),upload=el('input',{type:'file',accept:'image/*','aria-label':'Upload logo'});logoButton.append(upload);toolbar.append(logoButton);
  const previewWrap=el('div',{className:'rx-direct-preview-wrap'}),stage=el('div',{className:'rx-direct-preview-stage'});
  const status=el('p',{className:'subtle','aria-live':'polite'});
@@ -1314,7 +1317,11 @@ function openHeaderEditor(){
  actions.append(save,reset,setDefault);
  const chamberName=el('input',{value:draft.name||'',placeholder:'Chamber name','aria-label':'Chamber name'});
  const applyHeader=(p)=>{Object.assign(draft,p);draft.logo=p.logo?{...p.logo}:null;draft.headerPositions={...(p.headerPositions||{})};draft.patientLayout=getPatientLayout();chamberName.value=p.name||''};
- const setActive=node=>{active=node;remember();toolbar.classList.add('has-selection')};
+ const setActive=node=>{pickedArea=null;active=node;remember();toolbar.classList.add('has-selection')};
+ const areaNode=key=>{const cols=previewSheet?.querySelector('.cols');return key==='left'?cols?.children[0]:key==='right'?cols?.children[1]:key==='mark'?cols?.children[1]?.firstElementChild:null};
+ const saveArea=(key,node)=>{const style={};['fontFamily','fontSize','fontWeight','fontStyle','textDecoration','color','textAlign','lineHeight'].forEach(k=>{if(node.style[k])style[k]=node.style[k]});draft.pageAreas[key]=style};
+ const insertColumns=count=>{if(!active||!active.matches('.rx-header-doctor,.rx-rich-output,.rx-header-meta,.footer .rx-rich-output')){status.textContent='আগে Header অথবা Footer-এর লেখা নির্বাচন করুন।';return}restore();active.insertAdjacentHTML('beforeend','<div style="display:flex;gap:8px">'+Array.from({length:count},(_,i)=>'<div style="flex:1">কলাম '+(i+1)+'</div>').join('')+'</div><div><br></div>');active.dispatchEvent(new Event('input',{bubbles:true}));remember()};
+ const renamePatientField=()=>{const item=active?.closest?.('.patient-detail');if(!item){status.textContent='আগে Patient Details-এর কোনো ঘর বাছুন।';return}const config=draft.patientLayout.find(x=>x.key===item.dataset.key);if(!config)return;const label=prompt('নতুন নাম',item.querySelector('.patient-detail-label')?.textContent||'');if(label!==null){const span=el('span',{textContent:label.trim()});config.labelHtml=cleanHeaderHTML(span.innerHTML);render();status.textContent='Field label changed · press Save.'}};
  const pxPerMm=96/25.4;
  const pos=(node,key)=>{const p=draft.headerPositions[key]||{};node.style.position='relative';node.style.left=(Number(p.x)||0)+'mm';node.style.top=(Number(p.y)||0)+'mm';node.dataset.headerBlock=key};
  const attachBlock=(node,key)=>{if(!node)return;pos(node,key);node.contentEditable='true';node.spellcheck=true;node.classList.add('rx-direct-editable');node.addEventListener('focus',()=>setActive(node));node.addEventListener('pointerup',()=>{setActive(node);remember()});node.addEventListener('keyup',remember);node.addEventListener('input',()=>{remember();status.textContent='Unsaved edits · press Save to keep changes.'});const grip=el('button',{type:'button',className:'rx-move-handle',textContent:'⠿',title:'Drag to move'});grip.setAttribute('aria-label','Move '+key);grip.contentEditable='false';node.append(grip);const sizeGrip=el('button',{type:'button',className:'rx-block-resize',textContent:'↔',title:'Drag to resize width'});sizeGrip.contentEditable='false';node.append(sizeGrip);sizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,width:node.getBoundingClientRect().width/scale,pointerId:e.pointerId};sizeGrip.setPointerCapture(e.pointerId)});sizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();const w=Math.max(12,Math.min(180,resize.width+(e.clientX-resize.x)/scale));node.style.width=(w/pxPerMm)+'mm'});const sizeEnd=e=>{if(resize?.key===key&&resize.pointerId===e.pointerId){const p=draft.headerPositions[key]||{x:0,y:0};p.width=Math.round(node.getBoundingClientRect().width/scale/pxPerMm*10)/10;draft.headerPositions[key]=p;resize=null;status.textContent='Header block width changed · press Save.'}};sizeGrip.addEventListener('pointerup',sizeEnd);sizeGrip.addEventListener('pointercancel',sizeEnd);grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const p=draft.headerPositions[key]||{x:0,y:0};drag={key,x:e.clientX,y:e.clientY,baseX:Number(p.x)||0,baseY:Number(p.y)||0,pointerId:e.pointerId};grip.setPointerCapture(e.pointerId)});grip.addEventListener('pointermove',e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();const p=draft.headerPositions[key]||{x:0,y:0};p.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;p.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;draft.headerPositions[key]=p;node.style.left=p.x+'mm';node.style.top=p.y+'mm'});const finish=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Position changed · press Save.'}};grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish)};
@@ -1330,6 +1337,8 @@ function openHeaderEditor(){
    attachBlock(head.querySelector('.rx-header-meta'),'meta');
   }
   const foot=sheet.querySelector('.footer .rx-rich-output');attachBlock(foot,'footer');
+  const cols=sheet.querySelector('.cols');
+  [[cols?.children[0],'left'],[cols?.children[1],'right'],[cols?.children[1]?.firstElementChild,'mark']].forEach(([node,key])=>{if(!node)return;node.style.cursor='pointer';node.addEventListener('pointerdown',e=>{if(e.target.closest?.('.rx-resize-handle'))return;e.stopPropagation();active=null;pickedArea=key;toolbar.classList.add('has-selection');status.textContent=key==='mark'?'Prescription symbol selected.':'Column selected; formatting toolbar applies to this area.';previewSheet.querySelector('.rx-area-picked')?.classList.remove('rx-area-picked');node.classList.add('rx-area-picked')})});
   const grid=sheet.querySelector('.patient-details');
   if(grid){
    const cells=[...grid.querySelectorAll('.patient-detail')];
@@ -1402,6 +1411,7 @@ function openHeaderEditor(){
  stage.addEventListener('pointerup',finishLayoutResize);stage.addEventListener('pointercancel',finishLayoutResize);
  const sync=()=>{
   draft.name=chamberName.value.trim();draft.headerPositions={...(draft.headerPositions||{})};
+  if(previewSheet&&pickedArea){const node=areaNode(pickedArea);if(node)saveArea(pickedArea,node)}
   if(previewSheet){
    const cleanBlock=node=>{if(!node)return '';const clone=node.cloneNode(true);clone.querySelectorAll('.rx-move-handle,.rx-block-resize').forEach(x=>x.remove());return cleanHeaderHTML(clone.innerHTML)};
    const head=previewSheet.querySelector('.head:not(.footer)');
