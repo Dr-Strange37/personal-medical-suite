@@ -47,10 +47,11 @@ jobs:
             const result = cp.spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
             if (result.status !== 0) throw new Error(result.stderr || 'Prescription desk script ' + i + ' failed syntax check');
           });
-          if (!index.includes('id="prescriptionDeskFrame"') || !index.includes('src="./prescription-desk.html?v=86"')) throw new Error('Prescription desk is not embedded in the main Prescriptions section');
+          const deskVersion = (index.match(/prescription-desk[.]html[?]v=([0-9]+)/) || [])[1];
+          if (!deskVersion || !index.includes('id="prescriptionDeskFrame"')) throw new Error('Prescription desk is not embedded in the main Prescriptions section');
           if (!modules.includes('async function renderPrescriptions()') || !modules.includes('prescriptionDeskFrame')) throw new Error('Prescription module integration is missing');
-          if (!modules.includes('prescription-desk.html?v=86')) throw new Error('Prescription desk iframe is not loading the current editor version');
-          if (!sw.includes('"./prescription-desk.html?v=86"')) throw new Error('Prescription desk is not precached for offline use');
+          if (!modules.includes('prescription-desk.html?v=' + deskVersion)) throw new Error('Prescription desk iframe version mismatch in modules.js');
+          if (!sw.includes('"./prescription-desk.html?v=' + deskVersion + '"')) throw new Error('Prescription desk is not precached for offline use');
           const mainVersion = Number((index.match(/indexedDB[.]open[(]["']PersonalMedicalSuite["'], *([0-9]+)/) || [])[1]);
           const moduleVersion = Number((modules.match(/DB_VERSION *= *([0-9]+)/) || [])[1]);
           if (!mainVersion || mainVersion !== moduleVersion) throw new Error('IndexedDB version mismatch: main=' + mainVersion + ', modules=' + moduleVersion);
@@ -58,8 +59,8 @@ jobs:
           const swCache = swVersion ? "medical-suite-" + swVersion : (sw.match(/CACHE_NAME *= *["']([^"']+)/) || [])[1];
           const importerCache = (modules.match(/SW_CACHE_NAME *= *["']([^"']+)/) || [])[1] || (modules.match(/caches[.]open[(]["']([^"']+)/) || [])[1];
           if (!swCache || swCache !== importerCache) throw new Error('Cache mismatch: SW=' + swCache + ', importer=' + importerCache);
-          if (!/["']\.\/modules\.js(?:\?[^"']*)?["']/.test(sw) || !sw.includes('"./assets/shifa-mark.svg"') || !/src=["']\.\/modules\.js(?:\?[^"']*)?["']/.test(index)) throw new Error('App modules or logo must be loaded and precached');
-          if (!manifest.icons || !manifest.icons.some(icon => icon.src === './assets/shifa-mark.svg')) throw new Error('Shifa icon is missing from PWA manifest');
+          if (!/["']\\.\\/modules\\.js(?:\\?[^"']*)?["']/.test(sw) || !/["']\\.\\/modules\\.js(?:\\?[^"']*)?["']/.test(index)) throw new Error('App modules must be loaded and precached');
+          if (!manifest.icons || !manifest.icons.length || manifest.icons.some(icon => !sw.includes('"' + icon.src + '"'))) throw new Error('Every PWA manifest icon must be precached by the service worker');
           let total = 0, chunks = 0;
           for (const group of dataManifest.systems) {
             let count = 0;
