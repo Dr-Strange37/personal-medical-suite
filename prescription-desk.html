@@ -34,7 +34,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #templateManager .template-tabs button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
 #templateManager .template-entry{border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}
 #templateManager .template-entry p{white-space:pre-wrap;overflow-wrap:anywhere}
-#templateManager .template-editor{border:1px solid var(--line);border-radius:9px;padding:10px}
+#templateManager .template-editor{border:1px solid var(--line);border-radius:9px;padding:10px}\n#tpl .template-editor textarea,#templateManager .template-editor textarea{min-height:155px;}
 @media(min-width:1000px){.two{grid-template-columns:minmax(0,27%) minmax(0,1fr) minmax(250px,23%)}}
 @media(min-width:800px) and (max-width:999px){#rightTools{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);align-items:start}}
 .stack{display:grid;gap:8px;align-content:start}
@@ -861,7 +861,7 @@ function templateEditor(type,initial,nameValue,host,onSaved,onCancel){
  let medicineInput=null,fieldInputs={},contentInput=null;
  const makeArea=(label,value,placeholder)=>{
   const wrap=el('label',{textContent:label}),area=el('textarea',{value:value||'',placeholder:placeholder||label});
-  area.rows=label==='Medicines'?5:2;wrap.append(area);box.append(wrap);return area;
+  area.rows=label==='Medicines'?5:(type==='advice'?8:2);wrap.append(area);box.append(wrap);return area;
  };
  if(type==='treat'||type==='drug')medicineInput=makeArea('Medicines (one per line)',normalizeTemplateMeds(initial).join('\n'),'One medicine per line');
  if(type==='treat'){
@@ -905,7 +905,7 @@ function renderTemplatePanel(){
  const undo=el('button',{type:'button',id:'tplUndo',textContent:'Undo last template',hidden:!lastTemplateUndo});
  undo.onclick=undoLastTemplate;panel.append(undo);
  TEMPLATE_TYPES.forEach(([type,label])=>{
-  const details=el('details',{className:'template-group'}),summary=el('summary',{textContent:label});
+  const details=el('details',{className:'template-group',open:true}),summary=el('summary',{textContent:label});
   const tools=el('div',{className:'template-tools'}),search=el('input',{type:'search',placeholder:'Search '+label+' templates…','aria-label':'Search '+label+' templates'}),add=el('button',{type:'button',textContent:'+ Add'});
   tools.append(search,add);
   const editorHost=el('div',{className:'template-editor-host'}),list=el('div',{className:'stack'}),status=el('p',{className:'subtle','aria-live':'polite'});
@@ -1080,8 +1080,8 @@ const pages = {
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
 // The two newer editors are the active implementations; keep all existing screen actions.
-pages['Edit Header']=openHeaderEditor;
-pages['Page Setup']=openPageSetup;
+pages['Edit Header']=()=>window.openHeaderEditor();
+pages['Page Setup']=()=>window.openPageSetup();
 const primaryMenuPages=['New Prescription','All Prescriptions','Templates'];
 const othersMenu=$('othersMenu'),othersToggle=$('othersToggle'),menu=$('menu');
 const knownOtherPages=Object.keys(pages).filter(page=>!['New Prescription','All Prescriptions','Templates'].includes(page));
@@ -1498,7 +1498,7 @@ drawRecords=searchSaved=>{
 const oldDraw=drawMeds;drawMeds=()=>{oldDraw();$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const i=Number(line.dataset.rxMedication),remove=line.querySelector('[data-rx-medication-remove]');let tools=line.querySelector('[data-rx-tools]');if(!tools){tools=el('span',{className:'noprint',contentEditable:'false'});tools.dataset.rxTools='1';for(const d of [-1,1]){const b=el('button',{type:'button',textContent:d<0?'↑':'↓'});b.dataset.move=d;tools.append(b);}line.append(tools);if(remove)tools.append(remove);}tools.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{const j=i+Number(b.dataset.move);if(j<0||j>=meds.length)return;[meds[i],meds[j]]=[meds[j],meds[i]];drawMeds();});});};
 $('editor').addEventListener('input',()=>{$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const text=line.querySelector('[data-rx-medication-text]');if(!text)return;const copy=text.cloneNode(true);copy.querySelector('[data-rx-medication-number]')?.remove();meds[Number(line.dataset.rxMedication)]=copy.textContent.trim();});});
 drawMeds();
-})();
+window.openHeaderEditor=openHeaderEditor;\nwindow.openPageSetup=openPageSetup;\n})();
 </script>
 </body>
 </html>
