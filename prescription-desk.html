@@ -439,9 +439,37 @@ function closePage(){
 }
 $('pageBack').onclick=closePage;
 
-// editor
-[['B','bold'],['I','italic'],['U','underline'],['• তালিকা','insertUnorderedList'],['1. তালিকা','insertOrderedList'],['বামে','justifyLeft'],['মাঝে','justifyCenter'],['ডানে','justifyRight']]
-  .forEach(([t,c]) => $('tools').append(el('button', { textContent:t, onmousedown:e => { e.preventDefault(); document.execCommand(c); } })));
+// editor formatting toolbar
+let editorSelectionRange=null;
+document.addEventListener('selectionchange',()=>{
+ const selection=window.getSelection();
+ if(selection&&selection.rangeCount&&$('editor').contains(selection.anchorNode))editorSelectionRange=selection.getRangeAt(0).cloneRange();
+});
+function restoreEditorSelection(){
+ const editor=$('editor'),selection=window.getSelection();
+ editor.focus();
+ if(editorSelectionRange&&editor.contains(editorSelectionRange.commonAncestorContainer)){
+  selection.removeAllRanges();
+  selection.addRange(editorSelectionRange);
+ }
+}
+function applyEditorCommand(command){
+ restoreEditorSelection();
+ document.execCommand(command,false,null);
+ editorSelectionRange=null;
+}
+[['B','bold'],['I','italic'],['U','underline'],['বামে','justifyLeft'],['মাঝে','justifyCenter'],['ডানে','justifyRight']]
+ .forEach(([label,command])=>$('tools').append(el('button',{type:'button',textContent:label,onmousedown:event=>{event.preventDefault();applyEditorCommand(command)}})));
+const listStyle=el('select',{ 'aria-label':'তালিকার ধরন' });
+listStyle.append(new Option('তালিকা',''),new Option('১. Numbering','insertOrderedList'),new Option('• Bullet / Dot','insertUnorderedList'));
+listStyle.style.cssText='width:auto;min-width:105px;max-width:145px';
+listStyle.onmousedown=()=>{const selection=window.getSelection();if(selection&&selection.rangeCount&&$('editor').contains(selection.anchorNode))editorSelectionRange=selection.getRangeAt(0).cloneRange()};
+listStyle.onchange=()=>{
+ if(listStyle.value){applyEditorCommand(listStyle.value);listStyle.value=''}
+};
+$('tools').append(listStyle);
+$('editor').onkeyup=()=>{const selection=window.getSelection();if(selection&&selection.rangeCount&&$('editor').contains(selection.anchorNode))editorSelectionRange=selection.getRangeAt(0).cloneRange()};
+$('editor').onmouseup=$('editor').onkeyup;
 $('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
 $('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
 
