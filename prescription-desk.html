@@ -185,12 +185,21 @@ function drawMeds() {
     number.textContent=banglaDigits(index+1)+'. ';
     let text=line.querySelector('[data-rx-medication-text]');
     if(!text){
-      const oldText=isNewLine?String(m||''):(line.textContent||'').replace(/^[০-৯0-9]+\.\s*/,'').replace('মুছুন','').trim()||String(m||'');
       line.replaceChildren(number);
       text=document.createElement('span');
       text.dataset.rxMedicationText='true';
-      text.textContent=oldText;
       line.append(text);
+    }
+    const parts=String(m||'').split(' — ');
+    const medicineName=parts.shift()||'';
+    text.replaceChildren();
+    const nameNode=document.createElement('strong');
+    nameNode.textContent=medicineName;
+    text.append(nameNode);
+    if(parts.length){
+      const detailsNode=document.createElement('span');
+      detailsNode.textContent=' — '+parts.join(' — ');
+      text.append(detailsNode);
     }
     let remove=line.querySelector('[data-rx-medication-remove]');
     if(!remove){
@@ -304,15 +313,37 @@ function drugTypeLabel(m){
  if(/lotion/.test(form))return 'Lot.';
  return form?form.split(/[,(]/)[0].trim()+'.':'Other.';
 }
-function chooseDrug(m){
- const saved=m.id!==undefined?m:matchingPersonalDrug(m);
- $('drug').value=[drugTypeLabel(m),m.brand||m.generic,m.strength].filter(Boolean).join(' ');
- $('dose').value=saved?.defaultDose||'';
- $('meal').value=saved?.defaultMeal||'';
- hideDrugSuggestions();$('dose').focus();
+function medicineDisplayName(m){
+ const type=drugTypeLabel(m),brand=String(m.brand||m.generic||'Unnamed medicine').trim(),strength=String(m.strength||'').trim();
+ if(!strength)return [type,brand].filter(Boolean).join(' ');
+ const escapeRegex=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ if(new RegExp('(?:^|\\s)'+escapeRegex(strength)+'$','i').test(brand))return [type,brand].filter(Boolean).join(' ');
+ const unitless=strength.replace(/\\s*(?:mg|mcg|µg|g|kg|ml|l|iu|unit|units|%)\\s*$/i,'').trim();
+ if(unitless&&unitless!==strength){
+  const tail=new RegExp('(?:^|\\s)'+escapeRegex(unitless)+'$','i');
+  if(tail.test(brand)){
+   const updated=brand.replace(tail,match=>(match.startsWith(' ')?' ':'')+strength);
+   return [type,updated].filter(Boolean).join(' ');
+  }
+ }
+ return [type,brand,strength].filter(Boolean).join(' ');
 }
+function chooseDrug(m){
+  const saved=m.id!==undefined?m:matchingPersonalDrug(m);
+  const key=medicineSuggestionKey(m),counts=load('shifa-drug-selection-usage',{});
+  counts[key]=(Number(counts[key])||0)+1;
+  store('shifa-drug-selection-usage',counts);
+  $('drug').value=medicineDisplayName(m);
+  $('dose').value=saved?.defaultDose||'';
+  $('meal').value=saved?.defaultMeal||'';
+  hideDrugSuggestions();$('dose').focus();
+}
+
 function normalizeMedicineKey(value){
- return String(value||'').toLowerCase().replace(/[\\s\\u00a0]+/g,' ').replace(/[.(),]/g,'').trim();
+ return String(value||'').toLowerCase().replace(/\\s+/g,' ').replace(/[.(),]/g,'').trim();
+}
+function medicineSuggestionKey(m){
+ return normalizeMedicineKey(medicineDisplayName(m));
 }
 function medicineUsageCounts(){
  const counts=new Map();
@@ -328,12 +359,16 @@ function medicineUsageCounts(){
  return counts;
 }
 function rankDrugSuggestions(rows){
- const counts=medicineUsageCounts();
+ const prescriptionCounts=medicineUsageCounts();
+ const selectedCounts=load('shifa-drug-selection-usage',{});
  return rows.map((medicine,index)=>{
-  const label=[drugTypeLabel(medicine),medicine.brand||medicine.generic||'Unnamed medicine',medicine.strength].filter(Boolean).join(' ');
-  return {medicine,index,usage:counts.get(normalizeMedicineKey(label))||0};
- }).sort((a,b)=>b.usage-a.usage||a.index-b.index).map(item=>item.medicine);
+  const key=medicineSuggestionKey(medicine);
+  const selected=Number(selectedCounts[key])||0;
+  const prescribed=prescriptionCounts.get(key)||0;
+  return {medicine,index,score:selected*1000+prescribed};
+ }).sort((a,b)=>b.score-a.score||a.index-b.index).map(item=>item.medicine);
 }
+
 function renderDrugSuggestions(rows){
  const box=$('drugSuggest');drugSuggestRows=rows;drugSuggestIndex=-1;box.replaceChildren();
  if(!rows.length){box.append(el('div',{className:'subtle',textContent:drugCatalogueInfo&&!drugCatalogueInfo.count?'National catalogue is not imported. Open Drug Database and download the catalogue.':'No matching medicine found in the imported catalogue or personal entries.'}));box.hidden=false;$('drug').setAttribute('aria-expanded','true');return}
@@ -343,7 +378,7 @@ function renderDrugSuggestions(rows){
   const price=m.priceBDT?'৳'+m.priceBDT:m.price||'Price not listed';
   const defaultInfo=[m.defaultDose?'Dose: '+m.defaultDose:'',m.defaultMeal?m.defaultMeal:''].filter(Boolean).join(' · ');
   const b=el('button',{type:'button',className:'drug-suggestion',role:'option',onclick:()=>chooseDrug(m)});
-  b.append(el('strong',{textContent:[type,m.brand||m.generic||'Unnamed medicine',m.strength].filter(Boolean).join(' ')}));
+  b.append(el('strong',{textContent:medicineDisplayName(m)}));
   b.append(el('small',{textContent:[m.generic?'Generic: '+m.generic:'',m.manufacturer||'',price,defaultInfo].filter(Boolean).join(' · ')}));
   box.append(b);
  });
