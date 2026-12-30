@@ -1298,7 +1298,7 @@ function openHeaderEditor(){
  };
  removeLogo.onclick=()=>{draft.logo=null;upload.value='';render();status.textContent='Logo removed from this draft. Press Save to confirm.'};
  const selectPad=p=>{
-  editing=p.id;Object.assign(draft,p);draft.logo=p.logo?{...p.logo}:null;
+  editing=p.id;const patientLayoutDraft=draft.patientLayout;Object.assign(draft,p);draft.patientLayout=patientLayoutDraft;draft.logo=p.logo?{...p.logo}:null;
   selector.value=p.id;name.value=p.name||'';doctor.value=p.doctor||'';address.value=p.address||'';phone.value=p.phone||'';
   header.area.innerHTML=cleanHeaderHTML(p.header||'');footer.area.innerHTML=cleanHeaderHTML(p.footer||'');
   logoSize.value=p.logo?.width||24;placement.value=p.logo?.align||'left';render();
@@ -1309,8 +1309,9 @@ function openHeaderEditor(){
  defaultButton.onclick=()=>{draft.isDefault=true;status.textContent='This chamber will become default when you press Save.'};
  save.onclick=()=>{
   syncDraft();if(!draft.name.trim()){status.textContent='Chamber name is required.';return}
+  const padRecord={...draft};delete padRecord.patientLayout;
   let next=getPads().map(p=>({...p})),idx=next.findIndex(p=>p.id===editing);
-  if(idx<0)next.push({...draft});else next[idx]={...draft};
+  if(idx<0)next.push(padRecord);else next[idx]=padRecord;
   if(draft.isDefault)next=next.map(p=>({...p,isDefault:p.id===editing}));
   if(!next.some(p=>p.isDefault))next[0].isDefault=true;
   if(store('rx-pads',next)&&store('rx-patient-layout',draft.patientLayout)){fillPadSelect(editing);status.textContent='Header and patient layout saved on this device.';drawPadList();$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'')}
