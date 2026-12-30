@@ -298,6 +298,21 @@ input[type="date"],input[type="time"],input[type="datetime-local"]{box-sizing:bo
 /* Match date/time controls to their own grid cell, and prevent native iOS intrinsic sizing from overlapping adjacent fields. */
 .field input[type="date"],.field input[type="time"],.field input[type="datetime-local"],.clinical-grid input[type="date"],.clinical-grid input[type="time"],.clinical-grid input[type="datetime-local"],.visit-form input[type="date"]{width:100%!important;inline-size:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;-webkit-appearance:none;appearance:none}
 .clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Shifa teal gradient finish */
+:root{--teal-gradient:linear-gradient(135deg,#36c6bd 0%,#1e918e 58%,#176c78 100%);--teal-glow:0 8px 22px #1e918e35}
+[data-theme="light"]{--teal-gradient:linear-gradient(135deg,#25b7ad 0%,#138f8a 58%,#087b77 100%);--teal-glow:0 8px 20px #138f8a25}
+.brand-mark{background:var(--teal-gradient);color:#062026;box-shadow:var(--teal-glow)}
+.welcome{background:linear-gradient(115deg,#123b4a 0%,#176b70 52%,#1e918e 100%);border-color:#2c8990;box-shadow:var(--teal-glow)}
+[data-theme="light"] .welcome{background:linear-gradient(115deg,#d8f2ef 0%,#b8e7e1 52%,#8fd5cd 100%);border-color:#8bcfc7}
+[data-theme="light"] .welcome p{color:#245c5c}
+.primary{background:var(--teal-gradient);color:#062026;box-shadow:var(--teal-glow);transition:filter .18s,transform .18s,box-shadow .18s}
+.primary:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 25px #1e918e45}
+.nav button.active{background:linear-gradient(100deg,color-mix(in srgb,var(--accent) 19%,var(--panel2)),var(--panel2));}
+.nav button.active{box-shadow:inset 3px 0 var(--accent),inset 0 0 18px color-mix(in srgb,var(--accent) 8%,transparent)}
+.stat-icon,.avatar,.patient-avatar{background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 22%,var(--panel2)),var(--panel2));}
+.status-dot{background:var(--teal-gradient);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+
 </style>
 </head>
 <body>
