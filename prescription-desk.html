@@ -91,7 +91,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 .rx-page-inline{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px}.rx-page-inline summary{cursor:pointer;font-weight:700;color:var(--accent);padding:5px}.rx-page-inline .rx-layout-controls{margin-top:8px}
 .rx-direct-toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 12px #0002;}
 .rx-direct-toolbar button,.rx-direct-toolbar select,.rx-direct-toolbar .rx-logo-button{width:auto;min-width:40px;min-height:42px;padding:6px 9px;font-size:13px;touch-action:manipulation;}
-.rx-direct-toolbar select{max-width:140px;}
+ .rx-direct-toolbar select{max-width:140px;}.rx-direct-toolbar button:focus-visible,.rx-direct-toolbar select:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .rx-color-button,.rx-logo-button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font-weight:650;}
 .rx-color-button input,.rx-logo-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;}
 .rx-logo-button input{font-size:0;}
@@ -107,7 +107,8 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 .rx-move-handle{right:0;top:0;transform:translate(35%,-35%);}
  .rx-logo-grip{right:0;top:0;}.rx-block-resize{right:0;bottom:0;transform:translate(35%,35%);font-size:16px;}.rx-logo-size-grip{right:0;bottom:0;transform:translate(35%,35%);}
  .rx-patient-direct{position:relative;outline:2px solid #138f8a;outline-offset:1px;min-height:42px;padding:7px 42px 7px 7px;border:1.5px solid #138f8a;border-radius:5px;background:#fff;color:#111;overflow-wrap:anywhere;}
-.rx-patient-direct:focus-within{outline:1px solid #138f8a;}
+ .rx-patient-direct:focus-within{outline:1px solid #138f8a;}
+ .rx-patient-direct.rx-patient-selected{outline:2px solid #087f79!important;outline-offset:3px!important;box-shadow:0 0 0 3px #087f7922!important;}
  .rx-patient-move{left:3px;top:3px;}
  .rx-patient-resize{right:3px;bottom:3px;font-size:17px;}
  .rx-direct-sheet .patient-details{gap:2.5mm;} .rx-direct-sheet .patient-detail-label,.rx-direct-sheet .patient-detail-value{display:inline;}
@@ -1282,7 +1283,7 @@ function openHeaderEditor(){
  const add=el('button',{type:'button',textContent:'＋',title:'New chamber'}),remove=el('button',{type:'button',textContent:'Delete chamber'});
  const font=el('select');font.setAttribute('aria-label','Font');[['Font',''],['Arial','Arial'],['Times New Roman','Times New Roman'],['Georgia','Georgia'],['Verdana','Verdana'],['Courier New','Courier New'],['Noto Sans Bengali','Noto Sans Bengali']].forEach(([t,v])=>font.append(new Option(t,v)));
  const size=el('select');size.setAttribute('aria-label','Font size');[['Size',''],['Small','2'],['Normal','3'],['Large','5'],['Very large','6'],['Extra large','7']].forEach(([t,v])=>size.append(new Option(t,v)));
- const button=(label,title,fn)=>{const b=el('button',{type:'button',textContent:label,title});b.onclick=fn;toolbar.append(b);return b};
+ const button=(label,title,fn)=>{const b=el('button',{type:'button',textContent:label,title});b.onpointerdown=()=>keep();b.onclick=fn;toolbar.append(b);return b};
  const remember=()=>{const s=getSelection();if(s&&s.rangeCount&&active&&active.contains(s.anchorNode))savedRange=s.getRangeAt(0).cloneRange()};
  const restore=()=>{if(!active)return;active.focus({preventScroll:true});if(savedRange&&active.contains(savedRange.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(savedRange)}};
  const run=(cmd,value=null)=>{if(pickedArea){const node=areaNode(pickedArea);if(!node)return;const toggle=(prop,on)=>node.style[prop]=node.style[prop]===on?'':on;if(cmd==='bold')toggle('fontWeight','bold');else if(cmd==='italic')toggle('fontStyle','italic');else if(cmd==='underline')toggle('textDecoration','underline');else if(cmd==='fontName')node.style.fontFamily=value;else if(cmd==='fontSize')node.style.fontSize=({'2':'0.8em','3':'1em','5':'1.3em','6':'1.7em','7':'2.2em'}[value]||value);else if(cmd==='foreColor')node.style.color=value;else if(cmd.startsWith('justify'))node.style.textAlign=cmd.slice(7).toLowerCase();saveArea(pickedArea,node);status.textContent='Column formatting changed · press Save.';return}if(!active)return;restore();document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,value);remember();active.dispatchEvent(new Event('input',{bubbles:true}))};
@@ -1292,7 +1293,8 @@ function openHeaderEditor(){
  button('• List','Bulleted list',()=>run('insertUnorderedList'));button('1. List','Numbered list',()=>run('insertOrderedList'));button('⇤','Decrease indent',()=>run('outdent'));button('⇥','Increase indent',()=>run('indent'));button('x²','Superscript',()=>run('superscript'));button('x₂','Subscript',()=>run('subscript'));button('Tx','Clear formatting',()=>run('removeFormat'));
  const align=el('select');align.setAttribute('aria-label','Alignment');[['Align',''],['Left','justifyLeft'],['Centre','justifyCenter'],['Right','justifyRight'],['Justify','justifyFull']].forEach(([t,v])=>align.append(new Option(t,v)));align.onpointerdown=keep;align.onchange=()=>{if(align.value)run(align.value);align.value=''};toolbar.append(align);
  const colorWrap=el('label',{className:'rx-color-button',textContent:'A ▾',title:'Text colour'}),color=el('input',{type:'color',value:'#111111','aria-label':'Choose text colour'});color.onpointerdown=keep;color.oninput=()=>run('foreColor',color.value);colorWrap.append(color);toolbar.append(colorWrap);
- button('↶','Undo',()=>run('undo'));button('↷','Redo',()=>run('redo'));
+ button('↶','Undo',()=>run('undo'));button('↷','Redo',()=>run('redo'));button('A+','Increase selected text size',()=>{if(!active)return;restore();document.execCommand('styleWithCSS',false,true);document.execCommand('fontSize',false,'5');remember();active.dispatchEvent(new Event('input',{bubbles:true}))});button('A−','Decrease selected text size',()=>{if(!active)return;restore();document.execCommand('styleWithCSS',false,true);document.execCommand('fontSize',false,'2');remember();active.dispatchEvent(new Event('input',{bubbles:true}))});
+ const highlightWrap=el('label',{className:'rx-color-button',textContent:'Highlight',title:'Text highlight colour'}),highlight=el('input',{type:'color',value:'#fff29a','aria-label':'Choose text highlight colour'});highlight.onpointerdown=keep;highlight.oninput=()=>run('hiliteColor',highlight.value);highlightWrap.append(highlight);toolbar.append(highlightWrap);button('Clear mark','Remove text highlight',()=>run('hiliteColor','transparent'));
  const lineSpace=el('select');lineSpace.setAttribute('aria-label','Line spacing');[['Line space',''],['1.0','1'],['1.2','1.2'],['1.4','1.4'],['1.7','1.7'],['2.0','2']].forEach(([t,v])=>lineSpace.append(new Option(t,v)));lineSpace.onchange=()=>{if(lineSpace.value){if(pickedArea){const node=areaNode(pickedArea);if(node){node.style.lineHeight=lineSpace.value;saveArea(pickedArea,node);status.textContent='Column line spacing changed · press Save.'}}else if(active){active.style.lineHeight=lineSpace.value;active.dispatchEvent(new Event('input',{bubbles:true}))}}lineSpace.value=''};toolbar.append(lineSpace);
  button('2 columns','Insert two columns',()=>insertColumns(2));button('3 columns','Insert three columns',()=>insertColumns(3));button('Rename field','Change patient field label',renamePatientField);
  const logoButton=el('label',{className:'rx-logo-button',textContent:'Logo',title:'Upload or replace logo'}),upload=el('input',{type:'file',accept:'image/*','aria-label':'Upload logo'});logoButton.append(upload);toolbar.append(logoButton);
@@ -1318,7 +1320,7 @@ function openHeaderEditor(){
  actions.append(save,reset,setDefault);
  const chamberName=el('input',{value:draft.name||'',placeholder:'Chamber name','aria-label':'Chamber name'});
  const applyHeader=(p)=>{Object.assign(draft,p);draft.logo=p.logo?{...p.logo}:null;draft.headerPositions={...(p.headerPositions||{})};draft.patientLayout=getPatientLayout();chamberName.value=p.name||''};
- const setActive=node=>{pickedArea=null;active=node;remember();toolbar.classList.add('has-selection')};
+ const setActive=node=>{pickedArea=null;active=node;previewSheet?.querySelectorAll('.rx-patient-selected').forEach(x=>x.classList.remove('rx-patient-selected'));const cell=node?.closest?.('.rx-patient-direct');if(cell)cell.classList.add('rx-patient-selected');remember();toolbar.classList.add('has-selection')};
  const areaNode=key=>{const cols=previewSheet?.querySelector('.cols');return key==='left'?cols?.children[0]:key==='right'?cols?.children[1]:key==='mark'?cols?.children[1]?.firstElementChild:null};
  const saveArea=(key,node)=>{const style={};['fontFamily','fontSize','fontWeight','fontStyle','textDecoration','color','textAlign','lineHeight'].forEach(k=>{if(node.style[k])style[k]=node.style[k]});draft.pageAreas[key]=style};
  const insertColumns=count=>{if(!active||!active.matches('.rx-header-doctor,.rx-rich-output,.rx-header-meta,.footer .rx-rich-output')){status.textContent='আগে Header অথবা Footer-এর লেখা নির্বাচন করুন।';return}restore();active.insertAdjacentHTML('beforeend','<div style="display:flex;gap:8px">'+Array.from({length:count},(_,i)=>'<div style="flex:1">কলাম '+(i+1)+'</div>').join('')+'</div><div><br></div>');active.dispatchEvent(new Event('input',{bubbles:true}));remember()};
@@ -1368,11 +1370,12 @@ function openHeaderEditor(){
      if(target.closest?.('.rx-patient-resize,[contenteditable="true"]'))return;
      if(target!==cell&&target!==grip&&!cell.contains(target))return;
      e.preventDefault();e.stopPropagation();
-     drag={key,x:e.clientX,y:e.clientY,baseX:parseFloat(cell.style.left)||0,baseY:parseFloat(cell.style.top)||0,pointerId:e.pointerId};
+     const labelPart=cell.querySelector('.patient-detail-label')||cell.querySelector('.patient-detail-value');if(labelPart)setActive(labelPart);
+     drag={key,x:e.clientX,y:e.clientY,baseX:parseFloat(cell.style.left)||0,baseY:parseFloat(cell.style.top)||0,pointerId:e.pointerId,moved:false};
      try{cell.setPointerCapture(e.pointerId)}catch(_){}
     };
-    const movePatient=e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();item.positioned=true;item.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;item.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;cell.style.left=item.x+'mm';cell.style.top=item.y+'mm';updateCanvasHeight()};
-    const done=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Patient box moved · press Save.'}};
+    const movePatient=e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3)return;drag.moved=true;e.preventDefault();item.positioned=true;item.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;item.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;cell.style.left=item.x+'mm';cell.style.top=item.y+'mm';updateCanvasHeight()};
+    const done=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){const moved=drag.moved;drag=null;status.textContent=moved?'Patient box moved · press Save.':'Patient field selected. Use the toolbar to format it.'}};
     cell.addEventListener('pointerdown',startPatientMove);cell.addEventListener('pointermove',movePatient);cell.addEventListener('pointerup',done);cell.addEventListener('pointercancel',done);
     /* The cell listener receives bubbled grip presses; avoid registering a
        second pointerdown handler that resets the drag origin. */
