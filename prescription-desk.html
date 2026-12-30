@@ -548,49 +548,69 @@ function templateEditorValue(type,value){
 function openTemplateManager(){
  const type=el('select',{});TEMPLATE_TYPES.forEach(([v,t])=>type.append(new Option(t,v)));
  const name=el('input',{placeholder:'Template name'});
- const content=el('textarea',{placeholder:'Template content (one medicine per line for Drug; structured JSON for Treatment)'});
- content.rows=10;
- const save=el('button',{textContent:'Save template'}),cancel=el('button',{textContent:'Clear'}),status=el('p',{className:'subtle',textContent:'Create, edit, apply or delete templates. Treatment templates include every clinical field and all medicines.'}),list=el('div',{className:'stack'});
+ const content=el('textarea',{placeholder:'Template content (one medicine per line for Drug / section text for individual templates)'});
+ content.rows=8;
+ const treatmentEditor=el('div',{className:'stack'});
+ const treatmentMeds=el('textarea',{placeholder:'One medicine per line'});treatmentMeds.rows=6;
+ const treatmentFields={};
+ const fieldLabels={dx:'Diagnosis',cc:'Chief Complaint (C/C)',oe:'On Examination (O/E)',ix:'Investigation',dh:'Drug History',past:'Past History',present:'Present History',notes:'Notes',advice:'Advice',follow:'Follow-up'};
+ Object.entries(fieldLabels).forEach(([id,label])=>{const input=el('textarea',{placeholder:label});input.rows=2;treatmentFields[id]=input;treatmentEditor.append(el('label',{textContent:label}),input)});
+ treatmentEditor.prepend(el('label',{textContent:'Medicines (one medicine per line)'}),treatmentMeds);
+ const save=el('button',{textContent:'Save template'}),cancel=el('button',{textContent:'Clear'}),status=el('p',{className:'subtle',textContent:'Create, edit, apply or delete templates. Treatment templates include all clinical fields and all medicines.'}),list=el('div',{className:'stack'});
  let editing=null;
- const clearForm=()=>{editing=null;name.value='';content.value='';save.textContent='Save template'};
+ const clearForm=()=>{editing=null;name.value='';content.value='';treatmentMeds.value='';Object.values(treatmentFields).forEach(input=>input.value='');save.textContent='Save template'};
+ const setEditorMode=()=>{const isTreatment=type.value==='treat';content.hidden=isTreatment;treatmentEditor.hidden=!isTreatment};
  const draw=()=>{
   list.replaceChildren();const data=load('rx-t-'+type.value,{});
   Object.entries(data).forEach(([templateName,value])=>{
    const row=el('section',{className:'stack'});
+   const fields=value?.fields&&typeof value.fields==='object'?value.fields:{advice:value?.advice||''};
    const preview=type.value==='treat'&&value&&typeof value==='object'
-    ?[...(value.meds||[]),...Object.entries(value.fields||{advice:value.advice||''}).filter(([,v])=>String(v||'').trim()).map(([k,v])=>k+': '+v)].join('\n')
+    ?[...(value.meds||[]),...Object.entries(fields).filter(([,v])=>String(v||'').trim()).map(([k,v])=>(fieldLabels[k]||k)+': '+v)].join('\n')
     :templateEditorValue(type.value,value);
    row.append(el('strong',{textContent:templateName}),el('p',{textContent:preview||'Empty template'}));
    const actions=el('div',{className:'row'});
    actions.append(
     el('button',{textContent:'Select / Apply',onclick:()=>{applyTemplate(type.value,value);status.textContent='Template applied to its matching prescription section(s).'}}),
-    el('button',{textContent:'Edit',onclick:()=>{editing=templateName;name.value=templateName;content.value=templateEditorValue(type.value,value);save.textContent='Update template';status.textContent='Edit the selected template, then save.'}}),
+    el('button',{textContent:'Edit',onclick:()=>{
+     editing=templateName;name.value=templateName;
+     if(type.value==='treat'){
+      treatmentMeds.value=(value.meds||[]).join('\n');
+      Object.entries(treatmentFields).forEach(([id,input])=>input.value=fields[id]||'');
+     }else content.value=templateEditorValue(type.value,value);
+     setEditorMode();save.textContent='Update template';status.textContent='Edit the selected template, then save.';
+    }}),
     el('button',{textContent:'Delete',onclick:()=>{if(!confirm('Delete this template?'))return;const next=load('rx-t-'+type.value,{});delete next[templateName];if(store('rx-t-'+type.value,next)){if(editing===templateName)clearForm();draw();}}})
    );
    row.append(actions);list.append(row);
   });
   if(!list.children.length)list.append(el('p',{className:'subtle',textContent:'No templates saved in this category yet.'}));
  };
- type.onchange=()=>{clearForm();draw()};
+ type.onchange=()=>{clearForm();setEditorMode();draw()};
  cancel.onclick=()=>{clearForm();status.textContent='Form cleared.'};
  save.onclick=()=>{
-  const n=name.value.trim(),raw=content.value.trim();if(!n||!raw){status.textContent='Enter a template name and content.';return}
-  let value=raw;
-  if(type.value==='drug')value={schema:2,meds:raw.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)};
-  if(type.value==='treat'){
-   try{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||!Array.isArray(parsed.meds)||!parsed.fields||typeof parsed.fields!=='object')throw Error('Treatment template must contain medicines and fields.');value={schema:2,meds:parsed.meds.filter(v=>typeof v==='string'),fields:parsed.fields};}
-   catch(error){status.textContent='Treatment format is invalid: '+error.message;return}
+  const n=name.value.trim();if(!n){status.textContent='Enter a template name.';return}
+  let value;
+  if(type.value==='drug'){
+   const raw=content.value.trim();if(!raw){status.textContent='Enter at least one medicine.';return}
+   value={schema:2,meds:raw.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)};
+  }else if(type.value==='treat'){
+   const rows=treatmentMeds.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+   const fields={};Object.entries(treatmentFields).forEach(([id,input])=>fields[id]=input.value.trim());
+   if(!rows.length&&!Object.values(fields).some(Boolean)){status.textContent='Add at least one medicine or clinical field.';return}
+   value={schema:2,meds:rows,fields};
+  }else{
+   value=content.value.trim();if(!value){status.textContent='Enter template content.';return}
   }
   const data=load('rx-t-'+type.value,{});
   if(editing&&editing!==n)delete data[editing];
   data[n]=value;
-  if(store('rx-t-'+type.value,data)){clearForm();status.textContent='Template saved.';draw();drawQuickTemplatePickers();}
+  if(store('rx-t-'+type.value,data)){clearForm();setEditorMode();status.textContent='Template saved.';draw();drawQuickTemplatePickers();}
  };
  const form=el('div',{className:'stack'});
- form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,el('div',{className:'row'}));
- form.lastChild.append(save,cancel);
- form.append(status);
- show('Templates',form,list);draw();
+ form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,treatmentEditor);
+ const actions=el('div',{className:'row'});actions.append(save,cancel);form.append(actions,status);
+ show('Templates',form,list);setEditorMode();draw();
 }
 
 // menu
