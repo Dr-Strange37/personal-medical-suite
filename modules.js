@@ -1,6 +1,8 @@
 (()=>{
 "use strict";
 const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
+const SW_CACHE_NAME="medical-suite-v140";
+let lastAppointmentNotice="";
 let ready=false, activePatient=null, signalDbReady;
 const dbReady=new Promise(resolve=>{signalDbReady=resolve});
 const $=id=>document.getElementById(id);
@@ -45,7 +47,7 @@ async function importMedicineCatalogue(status,button){
   const mr=await fetch(base+"manifest.json");
   if(!mr.ok)throw Error("Dataset manifest could not be downloaded (HTTP "+mr.status+")");
   const manifest=await mr.json();
-  let cache=null;try{if(window.caches)cache=await caches.open("medical-suite-v139")}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
+  let cache=null;try{if(window.caches)cache=await caches.open(SW_CACHE_NAME)}catch(cacheError){console.warn("Offline dataset cache unavailable",cacheError)}
   if(cache)try{await cache.put(new URL(base+"manifest.json",location.href).href,mr.clone())}catch(cacheError){console.warn("Manifest cache skipped",cacheError)}
   let processed=0;
   for(const group of manifest.systems){
@@ -98,12 +100,12 @@ async function renderAppointments(){
  const statusField=selectField("Initial status","aStatus",[["scheduled","Scheduled"],["arrived","Arrived"]]);grid.append(statusField);
  form.append(grid);
  const actions=node("div","form-actions");const saveBtn=node("button","primary","Assign serial & save");saveBtn.type="submit";actions.append(saveBtn);form.append(actions);
- const formNotice=node("div","notice","Serial number will be generated automatically.");form.append(formNotice);formCard.append(form);s.append(formCard);
+ const formNotice=node("div","notice",lastAppointmentNotice||"Serial number will be generated automatically.");lastAppointmentNotice="";form.append(formNotice);formCard.append(form);s.append(formCard);
  const fillPatients=(q="")=>{const current=patientSelect.value;patientSelect.replaceChildren();const first=node("option","","Select patient");first.value="";patientSelect.append(first);patients.filter(p=>[p.name,p.phone,p.address,p.regNo,p.id].join(" ").toLowerCase().includes(q.toLowerCase())).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))).forEach(p=>{const o=node("option","",(p.name||"Unnamed")+" · "+(p.regNo||"SHF-"+new Date(p.createdAt||Date.now()).getFullYear()+"-"+String(p.id).padStart(6,"0"))+(p.phone?" · "+p.phone:""));o.value=p.id;patientSelect.append(o)});if([...patientSelect.options].some(o=>o.value===current))patientSelect.value=current};
  fillPatients();patientSearch.addEventListener("input",()=>fillPatients(patientSearch.value));
  $("aDate").value=today();$("aChamber").value=chamberDefault;
  form.addEventListener("submit",async e=>{e.preventDefault();const patientId=Number(patientSelect.value),date=$("aDate").value,chamber=$("aChamber").value.trim()||"Main Chamber";if(!patientId||!date){formNotice.textContent="Select a patient and appointment date.";return}
- try{const current=await getAll("appointments");const same=current.filter(x=>x.date===date&&(x.chamber||"Main Chamber")===chamber);const serial=same.reduce((max,x)=>Math.max(max,Number(x.serialNo)||0),0)+1;const patient=patients.find(p=>Number(p.id)===patientId);const item={patientId,date,time:$("aTime").value,chamber,visitType:$("aVisitType").value,status:$("aStatus").value,reason:$("aReason").value.trim(),serialNo:serial,serialLabel:String(serial).padStart(2,"0"),patientName:patient?.name||"",patientRegNo:patient?.regNo||"",createdAt:new Date().toISOString()};await save("appointments",item);form.reset();$("aDate").value=today();$("aChamber").value=chamberDefault;fillPatients();formNotice.textContent="Serial "+item.serialLabel+" assigned successfully.";await renderAll()}catch(error){formNotice.textContent="Could not save appointment: "+error.message}
+ try{const current=await getAll("appointments");const same=current.filter(x=>x.date===date&&(x.chamber||"Main Chamber")===chamber);const serial=same.reduce((max,x)=>Math.max(max,Number(x.serialNo)||0),0)+1;const patient=patients.find(p=>Number(p.id)===patientId);const item={patientId,date,time:$("aTime").value,chamber,visitType:$("aVisitType").value,status:$("aStatus").value,reason:$("aReason").value.trim(),serialNo:serial,serialLabel:String(serial).padStart(2,"0"),patientName:patient?.name||"",patientRegNo:patient?.regNo||"",createdAt:new Date().toISOString()};await save("appointments",item);form.reset();$("aDate").value=today();$("aChamber").value=chamberDefault;fillPatients();lastAppointmentNotice="Serial "+item.serialLabel+" assigned successfully.";await renderAll()}catch(error){formNotice.textContent="Could not save appointment: "+error.message}
  });
  const queue=panel("Today's chamber queue","Live status board · mark arrival, complete or cancel");const queueTools=node("div","toolbar");const dateFilter=node("input");dateFilter.type="date";dateFilter.value=today();dateFilter.className="search";dateFilter.style.width="auto";const chamberFilter=node("input");chamberFilter.className="search";chamberFilter.placeholder="Filter chamber";chamberFilter.value=chamberDefault;chamberFilter.style.width="min(100%,220px)";queueTools.append(dateFilter,chamberFilter);queue.append(queueTools);const queueStats=node("div","stats");const queueList=node("div","");queue.append(queueStats,queueList);s.append(queue);
  const history=panel("Appointment history","Search and review all booked serials");const historySearch=node("input","search");historySearch.placeholder="Search patient, mobile, registration or reason";historySearch.style.width="100%";history.append(historySearch);const historyList=node("div","");history.append(historyList);s.append(history);
@@ -333,7 +335,7 @@ function renderBackupSettings(){
     result=true;
    }else if(action==="drugdb:save"){
     if(!String(payload.generic||"").trim())throw Error("Generic name is required.");
-    result=await save("medicines",{...(payload.id!==undefined?{id:payload.id}:{}),generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),defaultDose:String(payload.defaultDose||"").trim(),defaultMeal:String(payload.defaultMeal||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
+    result=await save("medicines",{...(payload.id!=null&&payload.id!==""?{id:payload.id}:{}),generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),defaultDose:String(payload.defaultDose||"").trim(),defaultMeal:String(payload.defaultMeal||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
    }else if(action==="drugdb:delete"){await remove("medicines",payload.id);result=true}
    else if(action==="drugdb:personal")result=await getAll("medicines");
    else throw Error("Unsupported drug database action.");
@@ -357,7 +359,7 @@ function boot(){
   if(!d.objectStoreNames.contains("appMeta"))d.createObjectStore("appMeta",{keyPath:"key"});
  };
  req.onsuccess=async()=>{
-  db=req.result;db.onversionchange=()=>db.close();ready=true;signalDbReady(true);
+  window.db=req.result;db=window.db;db.onversionchange=()=>db.close();ready=true;signalDbReady(true);
   try{renderPracticeSettings();renderChamberProfiles();renderBackupSettings();await renderAll();if(typeof refresh==="function")refresh()}
   catch(e){console.error("Module initialization error",e);const status=$("status");if(status)status.textContent="Module error"}
  };
