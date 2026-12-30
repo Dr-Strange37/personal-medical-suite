@@ -348,9 +348,9 @@ function calcAutomatic(){
   }
  }else{
   let value=0,band='';
-  if(age<3){value=sex==='Male'?60.9*weight-54:61*weight-51;band='0–2 years';}
-  else if(age<10){value=sex==='Male'?22.7*weight+495:22.5*weight+499;band='3–9 years';}
-  else{value=sex==='Male'?17.5*weight+651:12.2*weight+746;band='10–18 years';}
+  if(age<3){value=sex==='Male'?59.512*weight-30.4:58.317*weight-31.1;band='0–2 years';}
+  else if(age<10){value=sex==='Male'?22.706*weight+504.3:20.315*weight+485.9;band='3–9 years';}
+  else{value=sex==='Male'?17.686*weight+658.2:13.384*weight+692.6;band='10–18 years';}
   if(Number.isFinite(value)&&value>0)calcResults.bmr=value.toFixed(0)+' kcal/day (WHO/FAO/UNU, '+band+')';
  }
  const iuText=String($('iu').value||'').trim(),iu=Number(iuText);
