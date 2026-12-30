@@ -58,7 +58,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 <nav id="menu"></nav>
 <main>
  <div id="letterhead"></div>
- <section id="pageHost" class="page-host noprint" hidden><div class="page-heading"><h2 id="pageTitle"></h2><button id="pageBack" type="button">Back to Prescription</button></div><div id="pageContent" class="stack"></div></section>
+ <section id="pageHost" class="page-host noprint" hidden><div class="page-heading"><h2 id="pageTitle"></h2><button id="pageBack" type="button">Back to New Prescription</button></div><div id="pageContent" class="stack"></div></section>
 
  <section class="noprint stack" id="savedRecordsSection">
   <input id="savedSearch" type="search" placeholder="Search by name / mobile / registration" aria-label="Search saved prescriptions">
@@ -475,8 +475,9 @@ function closePage(){
  const main=document.querySelector('main'),host=$('pageHost');
  main.classList.remove('page-mode');
  [records,head].forEach(section=>{if(section.parentElement===$('pageContent'))main.insertBefore(section,host)});
- $('pageContent').replaceChildren();host.hidden=true;records.hidden=true;head.hidden=true;
+ $('pageContent').replaceChildren();host.hidden=true;
  [...main.children].forEach(child=>{if(child!==host)child.hidden=false});
+ records.hidden=true;head.hidden=true;
  scrollTo(0,0);
 }
 $('pageBack').onclick=closePage;
@@ -641,7 +642,7 @@ $('savedSearch').hidden = true;
 $('savedSearch').oninput = () => drawRecords(true);
 records.hidden = head.hidden = true;
 const pages = {
-  'Prescription': () => closePage(),
+  'New Prescription': () => closePage(),
   'All Prescriptions': () => { $('savedSearch').hidden = true; drawRecords(false); records.hidden = false; show('All Prescriptions', records); },
   'Saved Prescriptions': () => { $('savedSearch').hidden = false; drawRecords(true); records.hidden = false; show('Saved Prescriptions', records); },
   'Drug Database': openDrugDatabase,
@@ -662,7 +663,7 @@ const pages = {
   },
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
-const menuOrder=['Prescription','All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','Page Setup','SMS'];
+const menuOrder=['New Prescription','All Prescriptions','Saved Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','Page Setup','SMS'];
 menuOrder.forEach(t=>$('menu').append(el('button',{textContent:t,onclick:pages[t]})));
 $('view').onclick = () => {
   const copy = document.querySelector('main').cloneNode(true);
