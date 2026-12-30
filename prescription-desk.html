@@ -171,13 +171,21 @@ function drawMeds() {
     if(!line){
       line=document.createElement('p');
       line.dataset.rxMedication=String(index);
-      line.style.cssText='display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
+      line.style.cssText='display:block;margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
       editor.append(line);
     }
+    let number=line.querySelector('[data-rx-medication-number]');
+    if(!number){
+      number=document.createElement('span');
+      number.dataset.rxMedicationNumber='true';
+      number.contentEditable='false';
+      line.prepend(number);
+    }
+    number.textContent=(index+1)+'. ';
     let text=line.querySelector('[data-rx-medication-text]');
     if(!text){
       const oldText=line.textContent||m;
-      line.replaceChildren();
+      line.replaceChildren(number);
       text=document.createElement('span');
       text.dataset.rxMedicationText='true';
       text.textContent=oldText;
@@ -191,7 +199,7 @@ function drawMeds() {
       remove.dataset.rxMedicationRemove='true';
       remove.contentEditable='false';
       remove.textContent='মুছুন';
-      remove.style.cssText='flex:0 0 auto;width:auto;padding:1px 7px;margin:0;border:0;background:#f1f1f1;color:#333;font-size:12px';
+      remove.style.cssText='float:right;width:auto;padding:1px 7px;margin:0;border:0;background:#f1f1f1;color:#333;font-size:12px';
       line.append(remove);
     }
     remove.onclick=event=>{
@@ -441,10 +449,11 @@ $('pageBack').onclick=closePage;
 
 // editor formatting toolbar
 let editorSelectionRange=null;
-document.addEventListener('selectionchange',()=>{
+function saveEditorSelection(){
  const selection=window.getSelection();
  if(selection&&selection.rangeCount&&$('editor').contains(selection.anchorNode))editorSelectionRange=selection.getRangeAt(0).cloneRange();
-});
+}
+document.addEventListener('selectionchange',saveEditorSelection);
 function restoreEditorSelection(){
  const editor=$('editor'),selection=window.getSelection();
  editor.focus();
@@ -456,20 +465,26 @@ function restoreEditorSelection(){
 function applyEditorCommand(command){
  restoreEditorSelection();
  document.execCommand(command,false,null);
- editorSelectionRange=null;
+ saveEditorSelection();
 }
-[['B','bold'],['I','italic'],['U','underline'],['বামে','justifyLeft'],['মাঝে','justifyCenter'],['ডানে','justifyRight']]
+[['B','bold'],['I','italic'],['U','underline']]
  .forEach(([label,command])=>$('tools').append(el('button',{type:'button',textContent:label,onmousedown:event=>{event.preventDefault();applyEditorCommand(command)}})));
-const listStyle=el('select',{ 'aria-label':'তালিকার ধরন' });
-listStyle.append(new Option('তালিকা',''),new Option('১. Numbering','insertOrderedList'),new Option('• Bullet / Dot','insertUnorderedList'));
-listStyle.style.cssText='width:auto;min-width:105px;max-width:145px';
-listStyle.onmousedown=()=>{const selection=window.getSelection();if(selection&&selection.rangeCount&&$('editor').contains(selection.anchorNode))editorSelectionRange=selection.getRangeAt(0).cloneRange()};
-listStyle.onchange=()=>{
- if(listStyle.value){applyEditorCommand(listStyle.value);listStyle.value=''}
-};
-$('tools').append(listStyle);
-$('editor').onkeyup=()=>{const selection=window.getSelection();if(selection&&selection.rangeCount&&$('editor').contains(selection.anchorNode))editorSelectionRange=selection.getRangeAt(0).cloneRange()};
-$('editor').onmouseup=$('editor').onkeyup;
+function makeToolbarSelect(label,options){
+ const select=el('select',{'aria-label':label});
+ select.append(new Option(label,''));
+ options.forEach(([text,command])=>select.append(new Option(text,command)));
+ select.style.cssText='width:auto;min-width:115px;max-width:150px';
+ select.onmousedown=saveEditorSelection;
+ select.onchange=()=>{
+  if(select.value){applyEditorCommand(select.value);select.value=''}
+ };
+ $('tools').append(select);
+}
+makeToolbarSelect('তালিকা',[['১. Numbering','insertOrderedList'],['• Bullet / Dot','insertUnorderedList']]);
+makeToolbarSelect('Alignment',[['বামে','justifyLeft'],['মাঝে','justifyCenter'],['ডানে','justifyRight']]);
+$('editor').onkeyup=saveEditorSelection;
+$('editor').onmouseup=saveEditorSelection;
+$('editor').oninput=saveEditorSelection;
 $('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
 $('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
 
