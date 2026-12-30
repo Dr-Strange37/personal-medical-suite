@@ -1170,7 +1170,7 @@ function cleanHeaderHTML(input){
    [...child.attributes].forEach(a=>{
     const k=a.name.toLowerCase(),v=a.value;
     if(k==='style'){
-     const safe=v.split(';').map(x=>x.trim()).filter(x=>/^(color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-align|line-height|vertical-align)\s*:/i.test(x)&&!/(url|expression|javascript)/i.test(x));
+     const safe=v.split(';').map(x=>x.trim()).filter(x=>/^(color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-align|line-height|vertical-align|display|gap|flex|flex-direction|justify-content|align-items|width|min-width|box-sizing)\s*:/i.test(x)&&!/(url|expression|javascript)/i.test(x));
      if(safe.length)child.setAttribute('style',safe.join(';'));else child.removeAttribute('style');
     }else if(k==='colspan'&&child.tagName==='TD'||k==='rowspan'&&child.tagName==='TD'){if(!/^\d{1,2}$/.test(v))child.removeAttribute(k)}
     else child.removeAttribute(k);
