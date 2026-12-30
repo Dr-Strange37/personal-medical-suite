@@ -537,6 +537,26 @@ function appendTemplateText(field,value){
  const text=String(value||'').trim();if(!text)return;
  $(field).value+=$(field).value.trim()?'\n'+text:text;
 }
+function appendTemplateText(field,value){
+ const text=String(value||'').trim();if(!text)return;
+ $(field).value+=$(field).value.trim()?'\n'+text:text;
+}
+function applyTemplate(type,value){
+ if(type==='drug'){
+  const rows=Array.isArray(value)?value:(value&&Array.isArray(value.meds)?value.meds:[value]);
+  meds.push(...rows.filter(v=>typeof v==='string'&&v.trim()));drawMeds();return;
+ }
+ if(type==='treat'){
+  if(!value||typeof value!=='object')return;
+  const rows=Array.isArray(value.meds)?value.meds:[];
+  meds.push(...rows.filter(v=>typeof v==='string'&&v.trim()));drawMeds();
+  const fields=value.fields&&typeof value.fields==='object'?value.fields:{advice:value.advice||''};
+  ['dx','cc','oe','ix','dh','past','present','notes','advice','follow'].forEach(id=>appendTemplateText(id,fields[id]));
+  return;
+ }
+ const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];
+ if(field)appendTemplateText(field,value);
+}
 function templateEditorValue(type,value){
  if(type==='drug')return (Array.isArray(value)?value:(value?.meds||[value])).filter(v=>typeof v==='string').join('\n');
  if(type==='treat'){
