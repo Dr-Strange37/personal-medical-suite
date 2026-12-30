@@ -1151,7 +1151,7 @@ function openPatientDetailsEditor(draft,renderPreview,status){
  let active=null,savedRange=null,dragKey=null,widthDrag=null;
  const remember=()=>{const sel=getSelection();if(sel&&sel.rangeCount&&active&&active.contains(sel.anchorNode))savedRange=sel.getRangeAt(0).cloneRange()};
  const restore=()=>{if(!active)return;active.focus();if(savedRange&&active.contains(savedRange.commonAncestorContainer)){const sel=getSelection();sel.removeAllRanges();sel.addRange(savedRange)}};
- const command=(cmd,value)=>{restore();document.execCommand(cmd,false,value??null);remember();active?.dispatchEvent(new Event('input',{bubbles:true}))};
+ const command=(cmd,value)=>{restore();document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,value??null);remember();active?.dispatchEvent(new Event('input',{bubbles:true}))};
  const tool=(label,cmd)=>{const b=el('button',{type:'button',textContent:label,title:cmd});b.onpointerdown=e=>{e.preventDefault();remember()};b.onclick=()=>command(cmd);toolbar.append(b)};
  tool('B','bold');tool('I','italic');tool('U','underline');
  const select=(label,opts,fn)=>{const x=el('select');x.setAttribute('aria-label',label);x.append(new Option(label,''));opts.forEach(([t,v])=>x.append(new Option(t,v)));x.onpointerdown=remember;x.onchange=()=>{if(x.value){restore();fn(x.value);remember();active?.dispatchEvent(new Event('input',{bubbles:true}));x.value=''}};toolbar.append(x)};
