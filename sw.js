@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v140";
+const CACHE_VERSION = "v141";
 const CACHE_NAME = `medical-suite-${CACHE_VERSION}`;
 const APP_FILES = [
   "./",
@@ -7,7 +7,7 @@ const APP_FILES = [
   "./sw.js",
   "./modules.js?v=114",
   "./prescription-desk.html?v=86",
-  "./assets/shifa-mark.svg"
+  "./assets/shifa-mark.svg?v=141"
 ];
 const APP_SCOPE = new URL("./", self.registration.scope);
 const INDEX_URL = new URL("./index.html", APP_SCOPE).href;
