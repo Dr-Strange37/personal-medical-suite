@@ -1379,7 +1379,7 @@ function openHeaderEditor(){
   previewSheet.style.width=Number(pageLayout.pageWidth)+'cm';
   previewSheet.style.minHeight=Number(pageLayout.pageHeight)+'cm';
   previewSheet.querySelectorAll('.b').forEach(node=>{const wk=node.dataset.widthKey,hk=node.dataset.heightKey;if(wk)node.style.width=Number(pageLayout[wk])+'cm';if(hk)node.style.minHeight=Number(pageLayout[hk])+'cm'});
-  const raw=previewSheet.getBoundingClientRect().width||Number(pageLayout.pageWidth)*96/2.54;
+  const raw=previewSheet.offsetWidth||Number(pageLayout.pageWidth)*96/2.54;
   const available=Math.max(220,previewWrap.clientWidth-16);scale=Math.min(1,available/raw);
   previewSheet.style.transform='scale('+scale+')';stage.style.width=(raw*scale)+'px';stage.style.height=(previewSheet.offsetHeight*scale)+'px';
  };
