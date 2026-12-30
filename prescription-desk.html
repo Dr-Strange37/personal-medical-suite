@@ -184,7 +184,7 @@ function drawMeds() {
     number.textContent=(index+1)+'. ';
     let text=line.querySelector('[data-rx-medication-text]');
     if(!text){
-      const oldText=line.textContent||m;
+      const oldText=(line.textContent||'').replace((index+1)+'. ','').replace('মুছুন','').trim()||m;
       line.replaceChildren(number);
       text=document.createElement('span');
       text.dataset.rxMedicationText='true';
