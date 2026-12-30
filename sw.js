@@ -7,7 +7,8 @@ const APP_FILES = [
   "./sw.js",
   "./modules.js?v=114",
   "./prescription-desk.html?v=86",
-  "./assets/shifa-mark.svg?v=141"
+  "./assets/shifa-mark.svg?v=141",
+  "./assets/shifa-mark.jpg"
 ];
 const APP_SCOPE = new URL("./", self.registration.scope);
 const INDEX_URL = new URL("./index.html", APP_SCOPE).href;
