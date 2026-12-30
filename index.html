@@ -294,9 +294,10 @@
 </style>
 <style>
 /* Compact native date/time controls; prevent iOS intrinsic-width overflow */
-input[type="date"],input[type="time"],input[type="datetime-local"]{box-sizing:border-box;display:block;width:150px!important;inline-size:150px!important;min-width:0!important;max-width:100%!important;height:44px;padding:8px 10px;font-size:14px;-webkit-appearance:none;appearance:none}
-/* Compact native date/time controls so their intrinsic iOS width cannot spill into neighbouring fields. */
-.field input[type="date"],.field input[type="time"],.field input[type="datetime-local"],.clinical-grid input[type="date"],.clinical-grid input[type="time"],.clinical-grid input[type="datetime-local"],.visit-form input[type="date"]{width:150px!important;inline-size:150px!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;-webkit-appearance:none;appearance:none}
+input[type="date"],input[type="time"],input[type="datetime-local"]{box-sizing:border-box;display:block;width:100%!important;inline-size:100%!important;min-width:0!important;max-width:100%!important;height:44px;padding:8px 10px;font-size:14px;-webkit-appearance:none;appearance:none}
+/* Match date/time controls to their own grid cell, and prevent native iOS intrinsic sizing from overlapping adjacent fields. */
+.field input[type="date"],.field input[type="time"],.field input[type="datetime-local"],.clinical-grid input[type="date"],.clinical-grid input[type="time"],.clinical-grid input[type="datetime-local"],.visit-form input[type="date"]{width:100%!important;inline-size:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box;-webkit-appearance:none;appearance:none}
+.clinical-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 </head>
 <body>
