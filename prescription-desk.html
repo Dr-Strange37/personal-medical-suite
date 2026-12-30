@@ -1498,7 +1498,9 @@ drawRecords=searchSaved=>{
 const oldDraw=drawMeds;drawMeds=()=>{oldDraw();$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const i=Number(line.dataset.rxMedication),remove=line.querySelector('[data-rx-medication-remove]');let tools=line.querySelector('[data-rx-tools]');if(!tools){tools=el('span',{className:'noprint',contentEditable:'false'});tools.dataset.rxTools='1';for(const d of [-1,1]){const b=el('button',{type:'button',textContent:d<0?'↑':'↓'});b.dataset.move=d;tools.append(b);}line.append(tools);if(remove)tools.append(remove);}tools.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{const j=i+Number(b.dataset.move);if(j<0||j>=meds.length)return;[meds[i],meds[j]]=[meds[j],meds[i]];drawMeds();});});};
 $('editor').addEventListener('input',()=>{$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const text=line.querySelector('[data-rx-medication-text]');if(!text)return;const copy=text.cloneNode(true);copy.querySelector('[data-rx-medication-number]')?.remove();meds[Number(line.dataset.rxMedication)]=copy.textContent.trim();});});
 drawMeds();
-window.openHeaderEditor=openHeaderEditor;\nwindow.openPageSetup=openPageSetup;\n})();
+window.openHeaderEditor=openHeaderEditor;
+window.openPageSetup=openPageSetup;
+})();
 </script>
 </body>
 </html>
