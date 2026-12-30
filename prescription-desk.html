@@ -1247,13 +1247,14 @@ function openHeaderEditor(){
  logoSection.append(logoDrag);
  const previewTitle=el('h3',{textContent:'Live Page Preview'}),previewWrap=el('div',{className:'rx-header-preview'}),preview=el('div',{className:'rx-header-preview-page'});
  const patientEditor=openPatientDetailsEditor(draft,()=>render(),status);
- const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),cancel=el('button',{type:'button',textContent:'Cancel'});
- actions.append(save,cancel);
+ const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),resetPatient=el('button',{type:'button',textContent:'Reset patient layout'}),cancel=el('button',{type:'button',textContent:'Cancel'});
+ actions.append(save,resetPatient,cancel);
+ resetPatient.onclick=()=>{if(!confirm('Reset patient details order, widths and formatting to default?'))return;draft.patientLayout=defaultPatientLayout();patientEditor.section.remove();const freshEditor=openPatientDetailsEditor(draft,()=>render(),status);patientEditor.section=freshEditor.section;patientEditor.sync=freshEditor.sync;root.insertBefore(freshEditor.section,previewTitle);render();status.textContent='Default patient layout restored in this draft. Press Save to keep it.'};
  const padList=el('div',{className:'stack rx-pad-list'});
  const syncDraft=()=>{patientEditor.sync();draft.name=name.value;draft.doctor=doctor.value;draft.address=address.value;draft.phone=phone.value;draft.header=cleanHeaderHTML(header.area.innerHTML);draft.footer=cleanHeaderHTML(footer.area.innerHTML);draft.logo=draft.logo?{...draft.logo,width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value}:null};
  const render=()=>{
   syncDraft();preview.replaceChildren();
-  const layout=getLayout(),sheet=buildSheet(false,layout,false,draft);
+  const layout=getLayout(),sheet=buildSheet(false,layout,false,draft,draft.patientLayout);
   const pxPerCm=96/2.54;
   const naturalWidth=Math.max(1,Number(layout.pageWidth)||21)*pxPerCm;
   const naturalHeight=Math.max(1,Number(layout.pageHeight)||29.7)*pxPerCm;
@@ -1329,7 +1330,7 @@ function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutO
  const box=(cls,w,h,txt)=>{const d=el('div',{className:'b '+cls});if(txt!==undefined&&txt!==null)d.textContent=txt;d.style.width=cm(L[w]);d.style.minHeight=cm(L[h]);d.dataset.widthKey=w;d.dataset.heightKey=h;if(interactive)d.append(makeResizeHandle(w,'e'),makeResizeHandle(h,'s'),makeResizeHandle(w+'|'+h,'se'));return d;};
  const addText=(p,label,text)=>{if(!text)return;const d=el('div',{className:'rx-line'});d.append(el('b',{textContent:label+': '}),document.createTextNode(text));p.append(d)};
  const sheet=el('div',{className:'rxs'});sheet.style.width=cm(L.pageWidth);sheet.style.minHeight=cm(L.pageHeight);
- const head=box('head'+(noHead?' nohead':' box'),'headerWidth','headerHeight','');
+ const head=box('head'+(noHead?' nohead':' box'),'headerWidth','headerHeight','');if(noHead)head.style.display='none';
  if(!noHead){
   if(pad.logo?.data){const logoWrap=el('div',{className:'rx-logo-wrap'});logoWrap.style.textAlign=pad.logo.align||'left';const img=el('img',{src:pad.logo.data,alt:'Chamber logo'});img.style.width=Math.max(1,Math.min(100,Number(pad.logo.width)||24))+'mm';img.style.maxHeight='35mm';img.style.objectFit='contain';logoWrap.append(img);head.append(logoWrap)}
   if(pad.doctor){const doctorLine=el('div',{className:'rx-header-doctor',textContent:pad.doctor});head.append(doctorLine)}
@@ -1427,6 +1428,8 @@ const rxLayoutCss='#rxSheet{display:none}.rxs{position:relative;box-sizing:borde
 document.head.append(el('style',{textContent:rxLayoutCss}));
 const host=el('div',{id:'rxSheet'});document.body.append(host);
 function printRx(noHead){host.replaceChildren(buildSheet(!!noHead,getLayout(),false));window.print();}
+$('print').onclick=()=>{if(saveRx())printRx(false)};
+$('plain').onclick=()=>{if(saveRx())printRx(true)};
 $('view').onclick=()=>{
  const sheet=buildSheet(false,getLayout(),false),wrap=el('div',{className:'rx-preview-wrap'}),stage=el('div',{className:'rx-preview-stage'});
  stage.append(sheet);wrap.append(stage);show('প্রিভিউ',wrap);
