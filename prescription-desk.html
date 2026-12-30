@@ -1207,7 +1207,7 @@ function getPatientLayout(){
  const saved=load('rx-patient-layout',null),base=defaultPatientLayout();
  if(!Array.isArray(saved))return base;
  const byKey=new Map(saved.filter(x=>x&&PATIENT_DETAIL_DEFS.some(d=>d.key===x.key)).map(x=>[x.key,x]));
- return base.map((d,i)=>{const x=byKey.get(d.key)||d;return {...d,labelHtml:cleanHeaderHTML(x.labelHtml||d.label),valueHtml:cleanHeaderHTML(x.valueHtml||'Value'),span:Math.max(1,Math.min(12,Number(x.span)||d.span)),order:Number.isFinite(Number(x.order))?Number(x.order):i,x:Number.isFinite(Number(x.x))?Number(x.x):0,y:Number.isFinite(Number(x.y))?Number(x.y):0,height:Math.max(8,Math.min(80,Number(x.height)||12))}}).sort((a,b)=>a.order-b.order).map((x,i)=>({...x,order:i}));
+ return base.map((d,i)=>{const x=byKey.get(d.key)||d;return {...d,labelHtml:cleanHeaderHTML(x.labelHtml||d.label),valueHtml:cleanHeaderHTML(x.valueHtml||'Value'),span:Math.max(1,Math.min(12,Number(x.span)||d.span)),order:Number.isFinite(Number(x.order))?Number(x.order):i,x:Number.isFinite(Number(x.x))?Number(x.x):0,y:Number.isFinite(Number(x.y))?Number(x.y):0,positioned:x.positioned===true,widthMm:Number(x.widthMm)>0?Math.max(12,Math.min(180,Number(x.widthMm))):null,height:Math.max(8,Math.min(80,Number(x.height)||12))}}).sort((a,b)=>a.order-b.order).map((x,i)=>({...x,order:i}));
 }
 function patientDetailValue(key){
  const raw=String($(key)?.value||'').trim();
