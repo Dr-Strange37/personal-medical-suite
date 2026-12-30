@@ -28,6 +28,9 @@ li button{padding:2px 8px;margin-left:8px;font-size:13px}
 #letterhead{display:none}
 nav{display:flex;gap:5px;overflow-x:auto;padding:7px;background:var(--sidebar);border-bottom:1px solid var(--line);scrollbar-width:thin}
 nav button{width:auto;flex:0 0 auto;white-space:nowrap}
+/* Keep every prescription workspace tab visible on iPad and narrow screens. */
+#menu{display:flex;flex-wrap:wrap;overflow:visible;white-space:normal;align-items:center;}
+#menu button{flex:0 0 auto;white-space:nowrap;}
 main{max-width:1400px;padding-top:0}main.page-mode>:not(#pageHost):not(#letterhead){display:none!important}
 .page-host{padding:0 2px 12px}.page-host[hidden]{display:none}.page-heading{display:flex;align-items:center;justify-content:flex-end;gap:12px;border:0;padding:0;margin:0}.page-heading h2{display:none}.page-heading button{white-space:nowrap}
 @media(min-width:1000px){.two{grid-template-columns:27% 1fr 23%}}
