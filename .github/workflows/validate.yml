@@ -60,7 +60,7 @@ jobs:
           const importerCache = (modules.match(/SW_CACHE_NAME *= *["']([^"']+)/) || [])[1] || (modules.match(/caches[.]open[(]["']([^"']+)/) || [])[1];
           if (!swCache || swCache !== importerCache) throw new Error('Cache mismatch: SW=' + swCache + ', importer=' + importerCache);
           const hasModulesScript = source => /["']\.\/modules\.js(?:\?[^"']*)?["']/.test(source);
-if (!hasModulesScript(sw) || !hasModulesScript(index)) throw new Error('App modules must be loaded and precached');
+          if (!hasModulesScript(sw) || !hasModulesScript(index)) throw new Error('App modules must be loaded and precached');
           if (!manifest.icons || !manifest.icons.length || manifest.icons.some(icon => !sw.includes('"' + icon.src + '"'))) throw new Error('Every PWA manifest icon must be precached by the service worker');
           let total = 0, chunks = 0;
           for (const group of dataManifest.systems) {
