@@ -645,12 +645,85 @@ function openTemplateManager(){
   const data=load('rx-t-'+type.value,{});
   if(editing&&editing!==n)delete data[editing];
   data[n]=value;
-  if(store('rx-t-'+type.value,data)){clearForm();setEditorMode();status.textContent='Template saved.';draw();drawQuickTemplatePickers();}
+  if(store('rx-t-'+type.value,data)){clearForm();setEditorMode();status.textContent='Template saved.';draw();}
  };
  const form=el('div',{className:'stack'});
  form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,treatmentEditor);
  const actions=el('div',{className:'row'});actions.append(save,cancel);form.append(actions,status);
  show('Templates',form,list);setEditorMode();draw();
+}
+
+async function openDrugDatabase(){
+ const root=el('div',{className:'stack'});
+ const status=el('p',{className:'subtle',textContent:'Loading Drug Database…'});
+ const search=el('input',{type:'search',placeholder:'Search brand / generic / strength / company'});
+ const system=el('select',{});
+ [['allopathic','Allopathic'],['all','All systems']].forEach(([v,t])=>system.append(new Option(t,v)));
+ const importButton=el('button',{type:'button',textContent:'Import / Update Bangladesh Drug Catalogue'});
+ const form=el('section',{className:'stack'});
+ const fields={};
+ const fieldDefs=[['generic','Generic name'],['brand','Brand name'],['strength','Strength'],['form','Dosage form'],['manufacturer','Manufacturer'],['price','Price'],['defaultDose','Default dose'],['defaultMeal','Default meal']];
+ fieldDefs.forEach(([id,label])=>{const input=el('input',{placeholder:label});fields[id]=input;form.append(el('label',{textContent:label}),input)});
+ const save=el('button',{type:'button',textContent:'Save medicine'});
+ const clear=el('button',{type:'button',textContent:'Clear'});
+ const actions=el('div',{className:'row'});actions.append(save,clear);
+ const personalTitle=el('h3',{textContent:'Personal Drug Database'});
+ const personalList=el('div',{className:'stack'});
+ const catalogueTitle=el('h3',{textContent:'Bangladesh Drug Catalogue'});
+ const catalogueList=el('div',{className:'stack'});
+ root.append(status,search,system,importButton,form,actions,personalTitle,personalList,catalogueTitle,catalogueList);
+ show('Drug Database',root);
+ let editingId=null,personal=[];
+ const clearForm=()=>{editingId=null;Object.values(fields).forEach(x=>x.value='');save.textContent='Save medicine'};
+ const fillForm=m=>{editingId=m.id??null;Object.entries(fields).forEach(([k,x])=>x.value=m[k]||'');save.textContent='Update medicine';};
+ const drawPersonal=()=>{
+  personalList.replaceChildren();
+  if(!personal.length){personalList.append(el('p',{className:'subtle',textContent:'No personal medicines saved yet.'}));return}
+  personal.forEach(m=>{
+   const row=el('section',{className:'stack'});
+   row.append(el('strong',{textContent:[m.brand,m.strength].filter(Boolean).join(' ')||m.generic}),el('p',{textContent:[m.generic,m.form,m.manufacturer,m.price?'৳ '+m.price:''].filter(Boolean).join(' · ')}));
+   const buttons=el('div',{className:'row'});
+   buttons.append(el('button',{type:'button',textContent:'Edit',onclick:()=>{fillForm(m);root.scrollIntoView({block:'start',behavior:'smooth'})}}),el('button',{type:'button',textContent:'Delete',onclick:async()=>{if(!confirm('এই ওষুধটি মুছে ফেলবেন?'))return;try{await rpc('drugdb:delete',{id:m.id});personal=await rpc('drugdb:personal');drawPersonal();status.textContent='Medicine deleted.'}catch(e){status.textContent=e.message||'Delete failed.'}}}));
+   row.append(buttons);personalList.append(row);
+  });
+ };
+ const drawCatalogue=rows=>{
+  catalogueList.replaceChildren();
+  if(!rows.length){catalogueList.append(el('p',{className:'subtle',textContent:'No matching catalogue entries.'}));return}
+  rows.forEach(m=>{
+   const row=el('section',{className:'stack'});
+   row.append(el('strong',{textContent:[m.brand,m.strength].filter(Boolean).join(' ')||m.generic}),el('p',{textContent:[m.generic,m.form,m.manufacturer,m.price?'৳ '+m.price:''].filter(Boolean).join(' · ')}));
+   row.append(el('button',{type:'button',textContent:'Add to Personal Database',onclick:()=>{fillForm(m);status.textContent='Review the details, then save to Personal Drug Database.';root.scrollIntoView({block:'start',behavior:'smooth'})}}));
+   catalogueList.append(row);
+  });
+ };
+ save.onclick=async()=>{
+  const payload={};Object.entries(fields).forEach(([k,x])=>payload[k]=x.value.trim());
+  if(!payload.generic){status.textContent='Generic name is required.';fields.generic.focus();return}
+  if(editingId!==null)payload.id=editingId;
+  try{await rpc('drugdb:save',payload);personal=await rpc('drugdb:personal');drawPersonal();clearForm();status.textContent='Medicine saved successfully.'}
+  catch(e){status.textContent=e.message||'Could not save medicine.'}
+ };
+ clear.onclick=clearForm;
+ let searchTimer=null,searchRequest=0;
+ const runSearch=async()=>{
+  const q=search.value.trim(),request=++searchRequest;
+  if(q.length<2){drawCatalogue([]);return}
+  try{const rows=await rpc('drugdb:search',{query:q,system:system.value});if(request===searchRequest)drawCatalogue(rows||[])}
+  catch(e){if(request===searchRequest)status.textContent=e.message||'Catalogue search failed.'}
+ };
+ search.oninput=()=>{clearTimeout(searchTimer);searchTimer=setTimeout(runSearch,220)};
+ system.onchange=runSearch;
+ importButton.onclick=async()=>{
+  importButton.disabled=true;status.textContent='Importing catalogue…';
+  try{const result=await rpc('drugdb:import');status.textContent=result.status||('Catalogue ready: '+result.count+' records.')}
+  catch(e){status.textContent=e.message||'Catalogue import failed.'}
+  finally{importButton.disabled=false}
+ };
+ try{
+  const data=await rpc('drugdb:init');personal=data.personal||[];drawPersonal();
+  status.textContent='Personal medicines: '+personal.length+' · Bangladesh catalogue: '+(data.count||0)+' records.';
+ }catch(e){status.textContent=e.message||'Drug Database could not be loaded.';personalList.append(el('p',{textContent:'Database connection failed.'}))}
 }
 
 // menu
