@@ -120,7 +120,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 .rx-direct-sheet .patient-detail.rx-patient-direct{display:block!important;position:absolute!important;box-sizing:border-box!important;min-width:12mm!important;max-width:none!important;min-height:8mm!important;padding:2mm 9mm 2mm 2.5mm!important;touch-action:none!important;cursor:move;border:1.5px solid #087f79!important;border-radius:2px!important;background:#fff!important;color:#111!important;outline:1px solid #087f79!important;outline-offset:1px!important;overflow:visible!important;}
 .rx-direct-sheet .rx-patient-move,.rx-direct-sheet .rx-patient-resize{display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;touch-action:none!important;}
 .rx-direct-sheet .rx-patient-move{left:2px!important;top:2px!important;}
-.rx-direct-sheet .rx-patient-resize{right:2px!important;bottom:2px!important;cursor:nwse-resize!important;}
+ .rx-direct-sheet .rx-patient-resize{right:2px!important;bottom:2px!important;cursor:nwse-resize!important;touch-action:none!important;z-index:25!important;} .rx-direct-sheet .rx-patient-direct .patient-detail-label,.rx-direct-sheet .rx-patient-direct .patient-detail-value{position:relative;z-index:1;touch-action:pan-y;}
 .rx-direct-sheet .patient-detail-label,.rx-direct-sheet .patient-detail-value{display:inline;}
 @media print{.rx-move-handle,.rx-block-resize,.rx-patient-move,.rx-patient-resize{display:none!important}}
 </style>
@@ -1209,6 +1209,12 @@ function patientValueHTML(template,value){
  let replaced=false;const walk=node=>[...node.childNodes].forEach(child=>{if(child.nodeType===Node.TEXT_NODE){if(!replaced&&child.textContent.trim()){child.textContent=value;replaced=true}else child.textContent=''}else walk(child)});
  walk(root);if(!replaced)root.append(document.createTextNode(value));return root.innerHTML;
 }
+function patientTemplateHTML(html){
+ const parsed=new DOMParser().parseFromString('<div>'+String(html||'')+'</div>','text/html'),root=parsed.body.firstElementChild;
+ let placed=false;const walk=node=>[...node.childNodes].forEach(child=>{if(child.nodeType===Node.TEXT_NODE){if(!placed&&child.textContent.trim()){child.textContent='Value';placed=true}else child.textContent=''}else walk(child)});
+ walk(root);if(!placed)root.append(document.createTextNode('Value'));return cleanHeaderHTML(root.innerHTML);
+}
+
 function buildPatientDetails(config,includeOptionalEmpty=false){
  const grid=el('div',{className:'patient-details'});
  const items=(config||getPatientLayout()).slice().sort((a,b)=>a.order-b.order);
@@ -1326,14 +1332,22 @@ function openHeaderEditor(){
     const n=natural.get(cell)||{x:0,y:0,w:35,h:12};
     const x=item.positioned?Number(item.x)||0:n.x,y=item.positioned?Number(item.y)||0:n.y;
     const w=Number(item.widthMm)>0?Number(item.widthMm):n.w,h=Number(item.height)>0?Number(item.height):n.h;
-    cell.dataset.key=key;cell.classList.add('rx-patient-direct');cell.style.position='absolute';cell.style.left=x+'mm';cell.style.top=y+'mm';cell.style.width=w+'mm';cell.style.height=h+'mm';cell.style.minHeight=h+'mm';cell.style.gridColumn='auto';
+    cell.dataset.key=key;cell.classList.add('rx-patient-direct');cell.style.position='absolute';cell.style.left=x+'mm';cell.style.top=y+'mm';cell.style.width=w+'mm';cell.style.height=h+'mm';cell.style.minHeight=h+'mm';cell.style.gridColumn='auto';cell.style.touchAction='none';
     cell.querySelectorAll('.patient-detail-label,.patient-detail-value').forEach(part=>{part.contentEditable='true';part.spellcheck=true;part.addEventListener('focus',()=>setActive(part));part.addEventListener('keyup',remember);part.addEventListener('pointerup',remember);part.addEventListener('input',()=>{if(part.classList.contains('patient-detail-label'))item.labelHtml=cleanHeaderHTML(part.innerHTML);else item.valueHtml=cleanHeaderHTML(part.innerHTML);status.textContent='Unsaved edits · press Save.'})});
     const grip=el('button',{type:'button',className:'rx-patient-move',textContent:'⠿',title:'Drag to move'});grip.contentEditable='false';grip.setAttribute('aria-label','Move '+key);cell.append(grip);
-    const startPatientMove=e=>{if(e.button!==undefined&&e.button!==0)return;const target=e.target;if(target!==cell&&target!==grip)return;e.preventDefault();e.stopPropagation();drag={key,x:e.clientX,y:e.clientY,baseX:parseFloat(cell.style.left)||0,baseY:parseFloat(cell.style.top)||0,pointerId:e.pointerId};try{(target===grip?grip:cell).setPointerCapture(e.pointerId)}catch(_){}};
+    const startPatientMove=e=>{
+     if(e.button!==undefined&&e.button!==0)return;
+     const target=e.target;
+     if(target.closest?.('.rx-patient-resize,[contenteditable="true"]'))return;
+     if(target!==cell&&target!==grip&&!cell.contains(target))return;
+     e.preventDefault();e.stopPropagation();
+     drag={key,x:e.clientX,y:e.clientY,baseX:parseFloat(cell.style.left)||0,baseY:parseFloat(cell.style.top)||0,pointerId:e.pointerId};
+     try{cell.setPointerCapture(e.pointerId)}catch(_){}
+    };
     const movePatient=e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();item.positioned=true;item.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;item.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;cell.style.left=item.x+'mm';cell.style.top=item.y+'mm';updateCanvasHeight()};
     const done=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Patient box moved · press Save.'}};
     cell.addEventListener('pointerdown',startPatientMove);cell.addEventListener('pointermove',movePatient);cell.addEventListener('pointerup',done);cell.addEventListener('pointercancel',done);
-    grip.addEventListener('pointerdown',startPatientMove);grip.addEventListener('pointermove',movePatient);grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
+    grip.addEventListener('pointerdown',startPatientMove);
     const resizeGrip=el('button',{type:'button',className:'rx-patient-resize',textContent:'↘',title:'Drag to resize width and height'});resizeGrip.contentEditable='false';cell.append(resizeGrip);
     resizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,y:e.clientY,width:cell.getBoundingClientRect().width/scale/pxPerMm,height:cell.getBoundingClientRect().height/scale/pxPerMm,pointerId:e.pointerId};try{resizeGrip.setPointerCapture(e.pointerId)}catch(_){}});
     resizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();item.widthMm=Math.max(12,Math.min(180,Math.round((resize.width+(e.clientX-resize.x)/scale/pxPerMm)*10)/10));item.height=Math.max(8,Math.min(80,Math.round((resize.height+(e.clientY-resize.y)/scale/pxPerMm)*10)/10));cell.style.width=item.widthMm+'mm';cell.style.height=item.height+'mm';cell.style.minHeight=item.height+'mm';updateCanvasHeight()});
@@ -1357,7 +1371,7 @@ function openHeaderEditor(){
    draft.footer=cleanBlock(previewSheet.querySelector('.footer .rx-rich-output'));
    const logo=previewSheet.querySelector('.rx-logo-wrap img');if(logo&&draft.logo)draft.logo.width=Math.max(1,Math.min(100,parseFloat(logo.style.width)||draft.logo.width||24));
    previewSheet.querySelectorAll('[data-header-block]').forEach(node=>{const key=node.dataset.headerBlock,p=draft.headerPositions[key]||{x:0,y:0};p.x=parseFloat(node.style.left)||0;p.y=parseFloat(node.style.top)||0;p.width=parseFloat(node.style.width)||p.width||0;draft.headerPositions[key]=p});
-   previewSheet.querySelectorAll('.patient-detail[data-key]').forEach(node=>{const item=draft.patientLayout.find(x=>x.key===node.dataset.key);if(!item)return;item.x=Math.round((parseFloat(node.style.left)||0)*10)/10;item.y=Math.round((parseFloat(node.style.top)||0)*10)/10;item.positioned=true;item.widthMm=Math.round((parseFloat(node.style.width)||35)*10)/10;item.height=Math.max(8,Math.min(80,parseFloat(node.style.height)||item.height||12));const label=node.querySelector('.patient-detail-label'),value=node.querySelector('.patient-detail-value');if(label)item.labelHtml=cleanHeaderHTML(label.innerHTML);if(value)item.valueHtml=cleanHeaderHTML(value.innerHTML);});
+   previewSheet.querySelectorAll('.patient-detail[data-key]').forEach(node=>{const item=draft.patientLayout.find(x=>x.key===node.dataset.key);if(!item)return;item.x=Math.round((parseFloat(node.style.left)||0)*10)/10;item.y=Math.round((parseFloat(node.style.top)||0)*10)/10;item.positioned=true;item.widthMm=Math.round((parseFloat(node.style.width)||35)*10)/10;item.height=Math.max(8,Math.min(80,parseFloat(node.style.height)||item.height||12));const label=node.querySelector('.patient-detail-label'),value=node.querySelector('.patient-detail-value');if(label)item.labelHtml=cleanHeaderHTML(label.innerHTML);if(value){const editedValue=value.textContent.trim(),originalValue=patientDetailValue(item.key);if(editedValue!==originalValue){const field=$(item.key);if(field){if(item.key==='date'){const iso=editedValue.match(/^(\d{4})-(\d{2})-(\d{2})$/);const dmy=editedValue.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);if(iso)field.value=editedValue;else if(dmy){const day=dmy[1].padStart(2,'0'),month=dmy[2].padStart(2,'0'),year=dmy[3];field.value=year+'-'+month+'-'+day}}else field.value=editedValue;}}item.valueHtml=patientTemplateHTML(value.innerHTML);}});
   }
  };
  const switchPad=p=>{sync();cacheDraft();editing=p.id;const saved=pendingPads.get(p.id)||p;applyHeader(saved);chamberName.value=saved.name||'';chamber.value=p.id;render();status.textContent='Chamber loaded. Save to keep all chamber edits.'};
