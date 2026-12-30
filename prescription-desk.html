@@ -86,6 +86,34 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 
 .rx-patient-layout-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.rx-patient-layout-item{min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--panel2);display:grid;gap:5px}.rx-patient-item-top{display:flex;align-items:center;gap:7px;min-width:0}.rx-patient-item-top strong{flex:1;min-width:0;font-size:13px}.rx-patient-drag,.rx-patient-width-grip{touch-action:none;user-select:none;-webkit-user-select:none;min-width:42px;min-height:42px;padding:5px}.rx-patient-width-label{display:flex;align-items:center;gap:8px}.rx-patient-width{max-width:90px}.rx-patient-editable{min-height:38px;padding:7px;border:1px solid var(--line);border-radius:6px;background:#fff;color:#111;overflow-wrap:anywhere}.rx-patient-editable:empty:before{content:attr(data-placeholder);color:#888}.rxs .patient-details{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1.5mm 2mm;width:100%;align-content:start}.rxs .patient-detail{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;white-space:normal;line-height:1.35}.rxs .patient-detail-label,.rxs .patient-detail-value{overflow-wrap:anywhere;white-space:normal}.rxs .patient-detail-value{font-weight:400}
 @media(max-width:560px){.rx-patient-layout-list{grid-template-columns:1fr}}
+
+/* Direct-on-page Edit Header workspace */
+.rx-direct-toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 12px #0002;}
+.rx-direct-toolbar button,.rx-direct-toolbar select,.rx-direct-toolbar .rx-logo-button{width:auto;min-width:40px;min-height:42px;padding:6px 9px;font-size:13px;touch-action:manipulation;}
+.rx-direct-toolbar select{max-width:140px;}
+.rx-color-button,.rx-logo-button{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font-weight:650;}
+.rx-color-button input,.rx-logo-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;}
+.rx-logo-button input{font-size:0;}
+.rx-chamber-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.rx-chamber-row select{width:auto;min-width:145px;max-width:220px;}
+.rx-chamber-row input{flex:1;min-width:120px;}
+.rx-direct-preview-wrap{width:100%;min-width:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#e8edf2;border:1px solid var(--line);border-radius:8px;padding:10px;touch-action:pan-x pan-y;}
+.rx-direct-preview-stage{position:relative;margin:0 auto;width:max-content;min-width:0;}
+.rx-direct-sheet{background:#fff!important;color:#111!important;box-shadow:0 2px 14px #0002;transform-origin:top left;overflow:visible;}
+.rx-direct-editable{min-height:1.4em;outline:1px dashed transparent;overflow-wrap:anywhere;white-space:pre-wrap;}
+.rx-direct-editable:focus{outline:1px dashed #138f8a;background:#f0fbfa;}
+.rx-move-handle,.rx-patient-move,.rx-patient-resize{position:absolute;z-index:20;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;border:1px solid #087f79;border-radius:7px;background:#e0fffb;color:#075c57;font-size:20px;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none;}
+.rx-move-handle{right:0;top:0;transform:translate(35%,-35%);}
+.rx-logo-grip{right:0;top:0;}
+.rx-patient-direct{position:relative;outline:1px dashed #9ba9b7;min-height:34px;padding:5px 36px 5px 4px;overflow-wrap:anywhere;}
+.rx-patient-direct:focus-within{outline:1px solid #138f8a;}
+.rx-patient-move{left:0;top:0;}
+.rx-patient-resize{right:0;bottom:0;font-size:17px;}
+.rx-direct-sheet .patient-details{gap:2mm;}
+.rx-direct-sheet .head,.rx-direct-sheet .footer{overflow:visible;}
+.rx-direct-sheet [contenteditable="true"]{cursor:text;}
+@media(max-width:650px){.rx-direct-toolbar{top:0;gap:4px;padding:5px}.rx-direct-toolbar select{max-width:112px;min-width:80px}.rx-direct-preview-wrap{max-height:62vh;padding:6px}.rx-chamber-row select{flex:1}.rx-direct-editor{gap:8px}}
+@media print{.rx-move-handle,.rx-patient-move,.rx-patient-resize{display:none!important}}
 </style>
 </head>
 <body>
@@ -1243,138 +1271,96 @@ function openPatientDetailsEditor(draft,renderPreview,status){
 }
 
 function openHeaderEditor(){
- let editing=currentPad().id;
- const pads=getPads(),initial=currentPad();
- const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null,patientLayout:getPatientLayout()};
- const root=el('div',{className:'stack rx-header-editor'});
- const title=el('h3',{textContent:'Rich Header & Footer Editor'});
+ const pads=getPads(),initial=currentPad(),root=el('div',{className:'stack rx-header-editor rx-direct-editor'});
+ let editing=initial.id,active=null,savedRange=null,drag=null,resize=null,scale=1,previewSheet=null;
+ const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null,patientLayout:getPatientLayout(),headerPositions:{...(initial.headerPositions||{})}};
+ const toolbar=el('div',{className:'rx-direct-toolbar','aria-label':'Formatting toolbar'});
+ const chamber=el('select');chamber.setAttribute('aria-label','Chamber');pads.forEach(p=>chamber.append(new Option(p.name,p.id)));chamber.value=editing;
+ const add=el('button',{type:'button',textContent:'＋',title:'New chamber'}),remove=el('button',{type:'button',textContent:'Delete chamber'});
+ const font=el('select');font.setAttribute('aria-label','Font');[['Font',''],['Arial','Arial'],['Times New Roman','Times New Roman'],['Georgia','Georgia'],['Verdana','Verdana'],['Courier New','Courier New'],['Noto Sans Bengali','Noto Sans Bengali']].forEach(([t,v])=>font.append(new Option(t,v)));
+ const size=el('select');size.setAttribute('aria-label','Font size');[['Size',''],['Small','2'],['Normal','3'],['Large','5'],['Very large','6'],['Extra large','7']].forEach(([t,v])=>size.append(new Option(t,v)));
+ const button=(label,title,fn)=>{const b=el('button',{type:'button',textContent:label,title});b.onclick=fn;toolbar.append(b);return b};
+ const remember=()=>{const s=getSelection();if(s&&s.rangeCount&&active&&active.contains(s.anchorNode))savedRange=s.getRangeAt(0).cloneRange()};
+ const restore=()=>{if(!active)return;active.focus({preventScroll:true});if(savedRange&&active.contains(savedRange.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(savedRange)}};
+ const run=(cmd,value=null)=>{if(!active)return;restore();document.execCommand('styleWithCSS',false,true);document.execCommand(cmd,false,value);remember();active.dispatchEvent(new Event('input',{bubbles:true}))};
+ const keep=(e)=>{e.preventDefault();remember()};
+ [font,size].forEach(x=>{x.onpointerdown=keep;x.onchange=()=>{if(x.value)run(x===font?'fontName':'fontSize',x.value);x.value=''};toolbar.append(x)});
+ ['B','I','U'].forEach((v,i)=>button(v,['Bold','Italic','Underline'][i],()=>run(['bold','italic','underline'][i])));
+ const align=el('select');align.setAttribute('aria-label','Alignment');[['Align',''],['Left','justifyLeft'],['Centre','justifyCenter'],['Right','justifyRight'],['Justify','justifyFull']].forEach(([t,v])=>align.append(new Option(t,v)));align.onpointerdown=keep;align.onchange=()=>{if(align.value)run(align.value);align.value=''};toolbar.append(align);
+ const colorWrap=el('label',{className:'rx-color-button',textContent:'A ▾',title:'Text colour'}),color=el('input',{type:'color',value:'#111111','aria-label':'Choose text colour'});color.onpointerdown=keep;color.oninput=()=>run('foreColor',color.value);colorWrap.append(color);toolbar.append(colorWrap);
+ button('↶','Undo',()=>run('undo'));button('↷','Redo',()=>run('redo'));
+ const logoButton=el('label',{className:'rx-logo-button',textContent:'Logo',title:'Upload or replace logo'}),upload=el('input',{type:'file',accept:'image/*','aria-label':'Upload logo'});logoButton.append(upload);toolbar.append(logoButton);
+ const previewWrap=el('div',{className:'rx-direct-preview-wrap'}),stage=el('div',{className:'rx-direct-preview-stage'});
  const status=el('p',{className:'subtle','aria-live':'polite'});
- const selector=el('select');pads.forEach(p=>selector.append(new Option(p.name,p.id)));selector.value=editing;
- const newButton=el('button',{type:'button',textContent:'New chamber'});
- const deleteButton=el('button',{type:'button',textContent:'Delete chamber'});
- const defaultButton=el('button',{type:'button',textContent:'Set as default'});
- const name=el('input',{value:draft.name||'',placeholder:'Chamber / clinic name'});
- const doctor=el('input',{value:draft.doctor||'',placeholder:'Doctor / qualification / BMDC'});
- const address=el('input',{value:draft.address||'',placeholder:'Address'});
- const phone=el('input',{value:draft.phone||'',placeholder:'Contact number'});
- const fields=el('div',{className:'grid'});[['Chamber name',name],['Doctor / qualification',doctor],['Address',address],['Contact number',phone]].forEach(([t,x])=>{const l=el('label',{textContent:t});l.append(x);fields.append(l)});
- const makeEditor=(label,html)=>{
-  const section=el('section',{className:'rx-rich-section stack'}),heading=el('h3',{textContent:label}),bar=el('div',{className:'rx-rich-toolbar'});
-  const area=el('div',{className:'rx-rich-area',contentEditable:'true',spellcheck:true});
-  area.innerHTML=cleanHeaderHTML(html||'');
-  const range={value:null};
-  const remember=()=>{const s=getSelection();if(s&&s.rangeCount&&area.contains(s.anchorNode))range.value=s.getRangeAt(0).cloneRange()};
-  const restore=()=>{area.focus();if(range.value&&area.contains(range.value.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(range.value)}};
-  const command=(cmd,value=null)=>{restore();if(cmd==='increaseFontSize')document.execCommand('fontSize',false,'5');else if(cmd==='decreaseFontSize')document.execCommand('fontSize',false,'2');else document.execCommand(cmd,false,value);remember();area.dispatchEvent(new Event('input',{bubbles:true}))};
-  const btn=(label,cmd)=>{const b=el('button',{type:'button',textContent:label,title:cmd});b.onpointerdown=e=>{e.preventDefault();remember()};b.onclick=()=>command(cmd);bar.append(b)};
-  const select=(label,opts,fn)=>{const s=el('select');s.setAttribute('aria-label',label);s.append(new Option(label,''));opts.forEach(([t,v])=>s.append(new Option(t,v)));s.onpointerdown=remember;s.onchange=()=>{if(s.value){restore();fn(s.value);remember();area.dispatchEvent(new Event('input',{bubbles:true}));s.value=''}};bar.append(s)};
-  btn('B','bold');btn('I','italic');btn('U','underline');btn('S̶','strikeThrough');
-  select('Font family',[['Arial','Arial'],['Times New Roman','Times New Roman'],['Georgia','Georgia'],['Verdana','Verdana'],['Courier New','Courier New'],['Noto Sans Bengali','Noto Sans Bengali']],v=>command('fontName',v));
-  select('Font size',[['Smaller','2'],['Normal','3'],['Larger','5'],['Very large','6']],v=>command('fontSize',v));
-  btn('A−','decreaseFontSize');btn('A+','increaseFontSize');
-  const color=(label,cmd)=>{const l=el('label',{className:'rx-color-tool',textContent:label}),i=el('input',{type:'color',value:cmd==='foreColor'?'#111111':'#ffff00'});i.onpointerdown=remember;i.oninput=()=>{restore();document.execCommand(cmd,false,i.value);remember();area.dispatchEvent(new Event('input',{bubbles:true}))};l.append(i);bar.append(l)};
-  color('Text','foreColor');color('Highlight','hiliteColor');
-  btn('Left','justifyLeft');btn('Centre','justifyCenter');btn('Right','justifyRight');btn('Justify','justifyFull');
-  select('Line spacing',[['Single','1.0'],['1.15','1.15'],['1.5','1.5'],['Double','2']],v=>{restore();const s=getSelection();if(s&&s.rangeCount){let n=s.getRangeAt(0).commonAncestorContainer;if(n.nodeType===3)n=n.parentElement;const block=n.closest('p,div,li')||n;block.style.lineHeight=v}});
-  btn('• List','insertUnorderedList');btn('1. List','insertOrderedList');btn('x²','superscript');btn('x₂','subscript');btn('―','insertHorizontalRule');
-  btn('Undo','undo');btn('Redo','redo');btn('Clear format','removeFormat');
-  const table=el('button',{type:'button',textContent:'2-column table'});table.onpointerdown=e=>{e.preventDefault();remember()};table.onclick=()=>{restore();document.execCommand('insertHTML',false,'<table style="width:100%;border-collapse:collapse"><tbody><tr><td style="width:50%;vertical-align:top;border:0">Doctor details</td><td style="width:50%;vertical-align:top;border:0;text-align:right">Chamber details</td></tr></tbody></table>');remember();area.dispatchEvent(new Event('input',{bubbles:true}))};bar.append(table);
-  section.append(heading,bar,area);
-  area.addEventListener('keyup',remember);area.addEventListener('mouseup',remember);area.addEventListener('input',()=>{remember();render()});
-  area.addEventListener('paste',e=>{e.preventDefault();const text=e.clipboardData?.getData('text/plain')||'';document.execCommand('insertText',false,text)});
-  return {section,area};
+ const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),reset=el('button',{type:'button',textContent:'Reset'}),setDefault=el('button',{type:'button',textContent:'Set as default'});
+ actions.append(save,reset,setDefault);
+ const chamberName=el('input',{value:draft.name||'',placeholder:'Chamber name','aria-label':'Chamber name'});
+ const applyHeader=(p)=>{Object.assign(draft,p);draft.logo=p.logo?{...p.logo}:null;draft.headerPositions={...(p.headerPositions||{})};draft.patientLayout=getPatientLayout();chamberName.value=p.name||''};
+ const setActive=node=>{active=node;remember();toolbar.classList.add('has-selection')};
+ const pxPerMm=96/25.4;
+ const pos=(node,key)=>{const p=draft.headerPositions[key]||{};node.style.position='relative';node.style.left=(Number(p.x)||0)+'mm';node.style.top=(Number(p.y)||0)+'mm';node.dataset.headerBlock=key};
+ const attachBlock=(node,key)=>{if(!node)return;pos(node,key);node.contentEditable='true';node.spellcheck=true;node.classList.add('rx-direct-editable');node.addEventListener('focus',()=>setActive(node));node.addEventListener('pointerup',()=>{setActive(node);remember()});node.addEventListener('keyup',remember);node.addEventListener('input',()=>{remember();status.textContent='Unsaved edits · press Save to keep changes.'});const grip=el('button',{type:'button',className:'rx-move-handle',textContent:'⠿',title:'Drag to move'});grip.setAttribute('aria-label','Move '+key);grip.contentEditable='false';node.append(grip);grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const p=draft.headerPositions[key]||{x:0,y:0};drag={key,x:e.clientX,y:e.clientY,baseX:Number(p.x)||0,baseY:Number(p.y)||0,pointerId:e.pointerId};grip.setPointerCapture(e.pointerId)});grip.addEventListener('pointermove',e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();const p=draft.headerPositions[key]||{x:0,y:0};p.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;p.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;draft.headerPositions[key]=p;node.style.left=p.x+'mm';node.style.top=p.y+'mm'});const finish=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Position changed · press Save.'}};grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish)};
+ const buildPreview=()=>{
+  const sheet=buildSheet(false,layoutCopy(),false,draft,draft.patientLayout);
+  sheet.classList.add('rx-direct-sheet');sheet.style.width=Number(layoutCopy().pageWidth)+'cm';sheet.style.minHeight=Number(layoutCopy().pageHeight)+'cm';sheet.style.height=Number(layoutCopy().pageHeight)+'cm';sheet.style.maxWidth='none';sheet.style.transformOrigin='top left';
+  const head=sheet.querySelector('.head:not(.footer)');
+  if(head){
+   const logo=head.querySelector('.rx-logo-wrap');
+   if(logo){logo.style.position='relative';logo.style.left=(Number(draft.logo?.x)||0)+'mm';logo.style.top=(Number(draft.logo?.y)||0)+'mm';const img=logo.querySelector('img');if(img){img.style.width=Math.max(1,Math.min(100,Number(draft.logo?.width)||24))+'mm';img.style.maxHeight='35mm'}const grip=el('button',{type:'button',className:'rx-move-handle rx-logo-grip',textContent:'⠿',title:'Drag logo'});logo.append(grip);grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();drag={key:'logo',x:e.clientX,y:e.clientY,baseX:Number(draft.logo?.x)||0,baseY:Number(draft.logo?.y)||0,pointerId:e.pointerId};grip.setPointerCapture(e.pointerId)});grip.addEventListener('pointermove',e=>{if(!drag||drag.key!=='logo'||drag.pointerId!==e.pointerId)return;draft.logo.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;draft.logo.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;logo.style.left=draft.logo.x+'mm';logo.style.top=draft.logo.y+'mm'});const done=e=>{if(drag?.key==='logo'&&drag.pointerId===e.pointerId)drag=null};grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done)}
+   attachBlock(head.querySelector('.rx-header-doctor'),'doctor');
+   attachBlock(head.querySelector('.rx-rich-output'),'header');
+   attachBlock(head.querySelector('.rx-header-meta'),'meta');
+  }
+  const foot=sheet.querySelector('.footer .rx-rich-output');attachBlock(foot,'footer');
+  const grid=sheet.querySelector('.patient-details');
+  if(grid){
+   grid.querySelectorAll('.patient-detail').forEach(cell=>{
+    const key=cell.dataset.patientDetail,item=draft.patientLayout.find(x=>x.key===key);if(!item)return;
+    cell.dataset.key=key;cell.style.gridColumn='span '+item.span;cell.classList.add('rx-patient-direct');
+    cell.querySelectorAll('.patient-detail-label,.patient-detail-value').forEach(part=>{part.contentEditable='true';part.spellcheck=true;part.addEventListener('focus',()=>setActive(part));part.addEventListener('keyup',remember);part.addEventListener('pointerup',remember);part.addEventListener('input',()=>{if(part.classList.contains('patient-detail-label'))item.labelHtml=cleanHeaderHTML(part.innerHTML);else item.valueHtml=cleanHeaderHTML(part.innerHTML);status.textContent='Unsaved edits · press Save.'})});
+    const grip=el('button',{type:'button',className:'rx-patient-move',textContent:'⠿',title:'Drag to move'});grip.contentEditable='false';cell.append(grip);
+    grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();drag={key,x:e.clientX,y:e.clientY,pointerId:e.pointerId};grip.setPointerCapture(e.pointerId)});
+    grip.addEventListener('pointermove',e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();const under=document.elementFromPoint(e.clientX,e.clientY)?.closest('.rx-patient-direct');if(!under||under===cell)return;const a=cell.getBoundingClientRect(),b=under.getBoundingClientRect();const before=e.clientY<b.top+b.height/2;grid.insertBefore(cell,before?under:under.nextSibling);[...grid.children].filter(n=>n.dataset.key).forEach((n,i)=>{const x=draft.patientLayout.find(z=>z.key===n.dataset.key);if(x)x.order=i})});
+    const done=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Patient detail order changed · press Save.'}};grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
+    const resizeGrip=el('button',{type:'button',className:'rx-patient-resize',textContent:'↔',title:'Drag to resize width'});resizeGrip.contentEditable='false';cell.append(resizeGrip);
+    resizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,span:item.span,pointerId:e.pointerId};resizeGrip.setPointerCapture(e.pointerId)});
+    resizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();const col=Math.max(12,grid.getBoundingClientRect().width/12);item.span=Math.max(1,Math.min(12,Math.round(resize.span+(e.clientX-resize.x)/scale/col)));cell.style.gridColumn='span '+item.span});
+    const endResize=e=>{if(resize?.key===key&&resize.pointerId===e.pointerId){resize=null;status.textContent='Patient detail width changed · press Save.'}};resizeGrip.addEventListener('pointerup',endResize);resizeGrip.addEventListener('pointercancel',endResize);
+   });
+  }
+  return sheet;
  };
- const header=makeEditor('Header',draft.header||''),footer=makeEditor('Footer',draft.footer||'');
- const logoSection=el('section',{className:'stack rx-logo-controls'}),logoTitle=el('h3',{textContent:'Logo'});
- const upload=el('input',{type:'file',accept:'image/*'}),logoSize=el('input',{type:'number',min:'1',max:'100',step:'1',value:draft.logo?.width||24});
- const placement=el('select');[['Left','left'],['Centre','center'],['Right','right']].forEach(([t,v])=>placement.append(new Option(t,v)));placement.value=draft.logo?.align||'left';
- const removeLogo=el('button',{type:'button',textContent:'Remove logo'});
- const logoRow=el('div',{className:'grid'});[['Upload / replace logo',upload],['Logo width (mm)',logoSize],['Logo position',placement]].forEach(([t,x])=>{const l=el('label',{textContent:t});l.append(x);logoRow.append(l)});logoSection.append(logoTitle,logoRow,removeLogo);
- const logoDrag=el('div',{className:'rx-logo-drag',textContent:'↔ Drag to resize logo'});logoDrag.setAttribute('role','slider');logoDrag.setAttribute('aria-label','Drag to resize logo');logoDrag.tabIndex=0;
- let logoDragX=null,logoDragStart=24;
- logoDrag.addEventListener('pointerdown',e=>{e.preventDefault();logoDragX=e.clientX;logoDragStart=Number(logoSize.value)||24;logoDrag.setPointerCapture(e.pointerId)});
- logoDrag.addEventListener('pointermove',e=>{if(logoDragX===null)return;logoSize.value=Math.max(1,Math.min(100,Math.round(logoDragStart+(e.clientX-logoDragX)/2)));render()});
- const endLogoDrag=()=>{logoDragX=null};logoDrag.addEventListener('pointerup',endLogoDrag);logoDrag.addEventListener('pointercancel',endLogoDrag);
- logoDrag.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();logoSize.value=Math.max(1,Math.min(100,(Number(logoSize.value)||24)+(e.key==='ArrowRight'?1:-1)));render()});
- logoSection.append(logoDrag);
- const previewTitle=el('h3',{textContent:'Live Page Preview'}),previewWrap=el('div',{className:'rx-header-preview'}),preview=el('div',{className:'rx-header-preview-page'});
- const patientEditor=openPatientDetailsEditor(draft,()=>render(),status);
- const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),resetPatient=el('button',{type:'button',textContent:'Reset patient layout'}),cancel=el('button',{type:'button',textContent:'Cancel'});
- actions.append(save,resetPatient,cancel);
- resetPatient.onclick=()=>{if(!confirm('Reset patient details order, widths and formatting to default?'))return;draft.patientLayout=defaultPatientLayout();patientEditor.section.remove();const freshEditor=openPatientDetailsEditor(draft,()=>render(),status);patientEditor.section=freshEditor.section;patientEditor.sync=freshEditor.sync;root.insertBefore(freshEditor.section,previewTitle);render();status.textContent='Default patient layout restored in this draft. Press Save to keep it.'};
- const padList=el('div',{className:'stack rx-pad-list'});
- const syncDraft=()=>{patientEditor.sync();draft.name=name.value;draft.doctor=doctor.value;draft.address=address.value;draft.phone=phone.value;draft.header=cleanHeaderHTML(header.area.innerHTML);draft.footer=cleanHeaderHTML(footer.area.innerHTML);draft.logo=draft.logo?{...draft.logo,width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value}:null};
  const render=()=>{
-  syncDraft();preview.replaceChildren();
-  const layout=getLayout(),sheet=buildSheet(false,layout,false,draft,draft.patientLayout);
-  const pxPerCm=96/2.54;
-  const naturalWidth=Math.max(1,Number(layout.pageWidth)||21)*pxPerCm;
-  const naturalHeight=Math.max(1,Number(layout.pageHeight)||29.7)*pxPerCm;
-  sheet.style.width=naturalWidth+'px';
-  sheet.style.minHeight=naturalHeight+'px';
-  sheet.style.height=naturalHeight+'px';
-  sheet.style.maxWidth='none';
-  sheet.style.flex='none';
-  sheet.style.transformOrigin='top left';
-  preview.style.display='block';
-  preview.style.position='relative';
-  preview.style.width='100%';
-  preview.style.maxWidth='100%';
-  preview.style.boxSizing='border-box';
-  preview.style.height='auto';
-  preview.style.margin='0 auto';
-  preview.style.overflow='visible';
-  preview.append(sheet);
-  const measured=previewWrap.getBoundingClientRect().width||window.innerWidth||390;
-  const available=Math.max(260,Math.min(measured-28,(window.innerWidth||measured)-36));
-  const scale=Math.min(1,available/naturalWidth);
-  sheet.style.transform='scale('+scale+')';
-  preview.style.width=(naturalWidth*scale)+'px';
-  preview.style.height=(naturalHeight*scale)+'px';
-  preview.style.margin='0 auto';
-  const issues=[];const headBlock=sheet.querySelector('.head');if(headBlock&&headBlock.scrollHeight>Number(layout.headerHeight)*pxPerCm)issues.push('Header content may exceed the configured header height.');
-  const footBlock=sheet.querySelector('.footer');if(footBlock&&footBlock.scrollHeight>Number(layout.footerHeight)*pxPerCm)issues.push('Footer content may exceed the configured footer height.');
-  status.textContent=issues.join(' ')||'Preview updates instantly. Changes remain unsaved until you press Save.';
+  previewSheet=buildPreview();stage.replaceChildren(previewSheet);
+  const layout=layoutCopy(),raw=previewSheet.getBoundingClientRect().width||Number(layout.pageWidth)*96/2.54;
+  const available=Math.max(220,previewWrap.clientWidth-16);scale=Math.min(1,available/raw);
+  previewSheet.style.transform='scale('+scale+')';stage.style.width=(raw*scale)+'px';stage.style.height=(previewSheet.offsetHeight*scale)+'px';
  };
- [name,doctor,address,phone,logoSize,placement].forEach(x=>x.addEventListener('input',render));
- upload.onchange=async()=>{
-  const file=upload.files?.[0];if(!file)return;
-  if(!file.type.startsWith('image/')){status.textContent='Please choose an image file.';return}
-  try{
-   const bitmap=await createImageBitmap(file),scale=Math.min(1,480/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
-   canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-   canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
-   draft.logo={data:canvas.toDataURL('image/webp',0.62),width:Math.max(1,Math.min(100,Number(logoSize.value)||24)),align:placement.value};
-   render();status.textContent='Logo compressed for local storage. Press Save to keep it.';
-  }catch(e){status.textContent='Could not process this image. Try a smaller JPG or PNG.'}
+ const sync=()=>{
+  draft.name=chamberName.value.trim();draft.headerPositions={...(draft.headerPositions||{})};
+  if(previewSheet){
+   const head=previewSheet.querySelector('.head:not(.footer)');
+   if(head){draft.doctor=head.querySelector('.rx-header-doctor')?.innerHTML||'';draft.header=cleanHeaderHTML(head.querySelector('.rx-rich-output')?.innerHTML||'');const meta=head.querySelector('.rx-header-meta')?.innerText||'';const parts=meta.split(' · ');draft.address=parts[0]||'';draft.phone=parts.slice(1).join(' · ')}
+   draft.footer=cleanHeaderHTML(previewSheet.querySelector('.footer .rx-rich-output')?.innerHTML||'');
+   const logo=previewSheet.querySelector('.rx-logo-wrap img');if(logo&&draft.logo)draft.logo.width=Math.max(1,Math.min(100,parseFloat(logo.style.width)||draft.logo.width||24));
+   previewSheet.querySelectorAll('[data-header-block]').forEach(node=>{const key=node.dataset.headerBlock,p=draft.headerPositions[key]||{x:0,y:0};p.x=parseFloat(node.style.left)||0;p.y=parseFloat(node.style.top)||0;draft.headerPositions[key]=p});
+   previewSheet.querySelectorAll('.patient-detail[data-key]').forEach((node,i)=>{const item=draft.patientLayout.find(x=>x.key===node.dataset.key);if(!item)return;item.order=i;item.span=Math.max(1,Math.min(12,parseInt((node.style.gridColumn||'').match(/span\s+(\d+)/)?.[1]||item.span,10)))});
+  }
  };
- removeLogo.onclick=()=>{draft.logo=null;upload.value='';render();status.textContent='Logo removed from this draft. Press Save to confirm.'};
- const selectPad=p=>{
-  editing=p.id;const patientLayoutDraft=draft.patientLayout;Object.assign(draft,p);draft.patientLayout=patientLayoutDraft;draft.logo=p.logo?{...p.logo}:null;
-  selector.value=p.id;name.value=p.name||'';doctor.value=p.doctor||'';address.value=p.address||'';phone.value=p.phone||'';
-  header.area.innerHTML=cleanHeaderHTML(p.header||'');footer.area.innerHTML=cleanHeaderHTML(p.footer||'');
-  logoSize.value=p.logo?.width||24;placement.value=p.logo?.align||'left';render();
- };
- selector.onchange=()=>{const p=getPads().find(x=>x.id===selector.value);if(p)selectPad(p)};
- newButton.onclick=()=>{const p={id:'pad-'+Date.now(),name:'New chamber',doctor:'',header:'',address:'',phone:'',footer:'',logo:null,isDefault:false};editing=p.id;Object.assign(draft,p);name.value=p.name;doctor.value=address.value=phone.value='';header.area.innerHTML=footer.area.innerHTML='';logoSize.value=24;placement.value='left';selector.append(new Option(p.name,p.id));selector.value=p.id;render()};
- deleteButton.onclick=()=>{if(getPads().length<2){status.textContent='At least one chamber header must remain.';return}if(!confirm('Delete this chamber header?'))return;const next=getPads().filter(p=>p.id!==editing);if(!next.some(p=>p.isDefault))next[0].isDefault=true;if(store('rx-pads',next)){selectPad(next.find(p=>p.isDefault));selector.querySelector('option[value="'+CSS.escape(editing)+'"]')?.remove();status.textContent='Chamber deleted.'}};
- defaultButton.onclick=()=>{draft.isDefault=true;status.textContent='This chamber will become default when you press Save.'};
- save.onclick=()=>{
-  syncDraft();if(!draft.name.trim()){status.textContent='Chamber name is required.';return}
-  const padRecord={...draft};delete padRecord.patientLayout;
-  let next=getPads().map(p=>({...p})),idx=next.findIndex(p=>p.id===editing);
-  if(idx<0)next.push(padRecord);else next[idx]=padRecord;
-  if(draft.isDefault)next=next.map(p=>({...p,isDefault:p.id===editing}));
-  if(!next.some(p=>p.isDefault))next[0].isDefault=true;
-  if(store('rx-pads',next)&&store('rx-patient-layout',draft.patientLayout)){fillPadSelect(editing);status.textContent='Header and patient layout saved on this device.';drawPadList();$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'')}
-  else status.textContent='Save failed. Your previous saved header is unchanged.';
- };
- cancel.onclick=()=>{const saved=getPads().find(p=>p.id===editing)||defaultPad();selectPad(saved);status.textContent='Unsaved changes discarded.'};
- const drawPadList=()=>{padList.replaceChildren(...getPads().map(p=>{const row=el('div',{className:'row'});row.append(el('strong',{textContent:p.name+(p.isDefault?' · Default':'')}),el('button',{type:'button',textContent:'Edit',onclick:()=>selectPad(p)}));return row}))};
- selectPad(initial);drawPadList();
- root.append(title,el('div',{className:'row'}),selector,newButton,fields,header.section,footer.section,logoSection,patientEditor.section,previewTitle,previewWrap,actions,status,padList,deleteButton,defaultButton);
- previewWrap.append(preview);show('Edit Header',root);requestAnimationFrame(()=>render());
- if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(()=>render());observer.observe(previewWrap);root._previewObserver=observer;}
+ const switchPad=p=>{sync();const current={...draft};applyHeader(p);chamberName.value=p.name||'';chamber.value=p.id;render();status.textContent='Chamber loaded. Save to keep edits.'};
+ chamber.onchange=()=>{const p=getPads().find(x=>x.id===chamber.value);if(p)switchPad(p)};
+ add.onclick=()=>{sync();const p={id:'pad-'+Date.now(),name:'New chamber',doctor:'',header:'',address:'',phone:'',footer:'',logo:null,headerPositions:{},isDefault:false};const list=getPads();list.push(p);applyHeader(p);chamber.append(new Option(p.name,p.id));chamber.value=p.id;chamberName.value=p.name;render();status.textContent='New chamber draft. Add text directly on the page and Save.'};
+ remove.onclick=()=>{if(getPads().length<2){status.textContent='At least one chamber must remain.';return}if(!confirm('Delete this chamber header?'))return;const next=getPads().filter(p=>p.id!==editing);if(!next.some(p=>p.isDefault))next[0].isDefault=true;if(store('rx-pads',next)){editing=next.find(p=>p.isDefault).id;applyHeader(next.find(p=>p.id===editing));chamber.querySelector('option[value="'+CSS.escape(chamber.value)+'"]')?.remove();chamber.value=editing;chamberName.value=draft.name;render();status.textContent='Chamber deleted.'}};
+ upload.onchange=async()=>{const file=upload.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){status.textContent='Choose an image file.';return}try{const bitmap=await createImageBitmap(file),factor=Math.min(1,480/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*factor));canvas.height=Math.max(1,Math.round(bitmap.height*factor));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();draft.logo={...(draft.logo||{}),data:canvas.toDataURL('image/webp',0.65),width:draft.logo?.width||24,x:draft.logo?.x||0,y:draft.logo?.y||0,align:draft.logo?.align||'left'};render();status.textContent='Logo added. Drag its handle to position it; press Save.'}catch(e){status.textContent='Could not read this image. Try a smaller JPG or PNG.'}};
+ save.onclick=()=>{sync();if(!draft.name){status.textContent='Enter a chamber name first.';chamberName.focus();return}const record={...draft};delete record.patientLayout;let next=getPads().map(p=>({...p})),idx=next.findIndex(p=>p.id===editing);if(idx<0)next.push(record);else next[idx]=record;if(draft.isDefault)next=next.map(p=>({...p,isDefault:p.id===editing}));if(!next.some(p=>p.isDefault))next[0].isDefault=true;if(store('rx-pads',next)&&store('rx-patient-layout',draft.patientLayout)){editing=record.id;fillPadSelect(editing);$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'');status.textContent='Header and patient details layout saved on this device.'}else status.textContent='Save failed. Previous saved data was kept.'};
+ reset.onclick=()=>{if(!confirm('Reset patient detail order, widths, header positions and logo position to defaults? Header text and chamber records will be kept.'))return;draft.patientLayout=defaultPatientLayout();draft.headerPositions={};if(draft.logo)draft.logo={...draft.logo,x:0,y:0};render();status.textContent='Layout reset in this draft. Press Save to keep it.'};
+ setDefault.onclick=()=>{draft.isDefault=true;status.textContent='This chamber becomes default when you press Save.'};
+ chamberName.oninput=()=>{draft.name=chamberName.value;const opt=chamber.selectedOptions[0];if(opt)opt.textContent=draft.name||'Chamber'};
+ const toolbarRow=el('div',{className:'rx-chamber-row'});toolbarRow.append(chamber,add,remove,chamberName);
+ root.append(toolbarRow,toolbar,previewWrap,actions,status);
+ previewWrap.append(stage);show('Edit Header',root);requestAnimationFrame(render);
+ if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(render);observer.observe(previewWrap);root._previewObserver=observer}
+ document.addEventListener('selectionchange',remember);
 }
 function layoutCopy(source){return {...getLayout(),...(source||{})};}
 function makeResizeHandle(key,edge){const h=el('div',{className:'rx-resize-handle '+edge,'aria-label':'Resize '+key,role:'slider'});h.dataset.resizeKey=key;h.dataset.resizeEdge=edge;h.tabIndex=0;return h;}
@@ -1385,10 +1371,11 @@ function buildSheet(noHead,layoutOverride,interactive,padOverride,patientLayoutO
  const sheet=el('div',{className:'rxs'});sheet.style.width=cm(L.pageWidth);sheet.style.minHeight=cm(L.pageHeight);
  const head=box('head'+(noHead?' nohead':' box'),'headerWidth','headerHeight','');if(noHead)head.style.display='none';
  if(!noHead){
-  if(pad.logo?.data){const logoWrap=el('div',{className:'rx-logo-wrap'});logoWrap.style.textAlign=pad.logo.align||'left';const img=el('img',{src:pad.logo.data,alt:'Chamber logo'});img.style.width=Math.max(1,Math.min(100,Number(pad.logo.width)||24))+'mm';img.style.maxHeight='35mm';img.style.objectFit='contain';logoWrap.append(img);head.append(logoWrap)}
-  if(pad.doctor){const doctorLine=el('div',{className:'rx-header-doctor',textContent:pad.doctor});head.append(doctorLine)}
-  const rich=el('div',{className:'rx-rich-output'});rich.innerHTML=cleanHeaderHTML(pad.header||'');head.append(rich);
-  const meta=[pad.address,pad.phone].filter(Boolean).join(' · ');if(meta){const m=el('div',{className:'rx-header-meta',textContent:meta});head.append(m)}
+  head.style.position='relative';head.style.overflow='visible';
+  if(pad.logo?.data){const logoWrap=el('div',{className:'rx-logo-wrap'});logoWrap.style.textAlign=pad.logo.align||'left';logoWrap.style.position='relative';logoWrap.style.left=(Number(pad.logo.x)||0)+'mm';logoWrap.style.top=(Number(pad.logo.y)||0)+'mm';const img=el('img',{src:pad.logo.data,alt:'Chamber logo'});img.style.width=Math.max(1,Math.min(100,Number(pad.logo.width)||24))+'mm';img.style.maxHeight='35mm';img.style.objectFit='contain';logoWrap.append(img);head.append(logoWrap)}
+  if(pad.doctor){const doctorLine=el('div',{className:'rx-header-doctor','data-header-block':'doctor'});doctorLine.innerHTML=cleanHeaderHTML(pad.doctor);const p=pad.headerPositions?.doctor||{};doctorLine.style.position='relative';doctorLine.style.left=(Number(p.x)||0)+'mm';doctorLine.style.top=(Number(p.y)||0)+'mm';head.append(doctorLine)}
+  const rich=el('div',{className:'rx-rich-output','data-header-block':'header'});rich.innerHTML=cleanHeaderHTML(pad.header||'');const hp=pad.headerPositions?.header||{};rich.style.position='relative';rich.style.left=(Number(hp.x)||0)+'mm';rich.style.top=(Number(hp.y)||0)+'mm';head.append(rich);
+  const meta=[pad.address,pad.phone].filter(Boolean).join(' · ');if(meta){const m=el('div',{className:'rx-header-meta','data-header-block':'meta',textContent:meta});const mp=pad.headerPositions?.meta||{};m.style.position='relative';m.style.left=(Number(mp.x)||0)+'mm';m.style.top=(Number(mp.y)||0)+'mm';head.append(m)}
  }
  const patient=box('pt box','patientWidth','patientHeight');patient.append(buildPatientDetails(patientLayoutOverride||getPatientLayout()));
  const left=box('box clinical','clinicalWidth','clinicalHeight');
