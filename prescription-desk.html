@@ -168,31 +168,26 @@ function drawMeds() {
   const existing=new Map([...editor.querySelectorAll('[data-rx-medication]')].map(line=>[Number(line.dataset.rxMedication),line]));
   meds.forEach((m,index)=>{
     let line=existing.get(index);
-    const isNewLine=!line;
-    if(isNewLine){
-      line=document.createElement('p');
+    if(!line||line.tagName!=='DIV'||!line.querySelector('[data-rx-medication-text]')){
+      const old=line;
+      line=document.createElement('div');
       line.dataset.rxMedication=String(index);
-      line.style.cssText='display:block;margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7;white-space:pre-wrap';
-      editor.append(line);
-    }
-    let number=line.querySelector('[data-rx-medication-number]');
-    if(!number){
-      number=document.createElement('span');
-      number.dataset.rxMedicationNumber='true';
-      number.contentEditable='false';
-      line.prepend(number);
-    }
-    number.textContent=banglaDigits(index+1)+'. ';
-    let text=line.querySelector('[data-rx-medication-text]');
-    if(!text){
-      line.replaceChildren(number);
-      text=document.createElement('span');
+      line.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:8px;margin:0 0 8px;color:#111;background:#fff;font-size:15px;line-height:1.7';
+      const text=document.createElement('p');
       text.dataset.rxMedicationText='true';
+      text.style.cssText='margin:0;min-width:0;white-space:pre-wrap';
       line.append(text);
+      if(old)old.replaceWith(line);else editor.append(line);
     }
+    line.dataset.rxMedication=String(index);
+    let text=line.querySelector('[data-rx-medication-text]');
+    text.replaceChildren();
+    const number=document.createElement('span');
+    number.dataset.rxMedicationNumber='true';
+    number.textContent=banglaDigits(index+1)+'. ';
+    text.append(number);
     const parts=String(m||'').split(' — ');
     const medicineName=parts.shift()||'';
-    text.replaceChildren();
     const nameNode=document.createElement('strong');
     nameNode.textContent=medicineName;
     text.append(nameNode);
@@ -209,7 +204,7 @@ function drawMeds() {
       remove.dataset.rxMedicationRemove='true';
       remove.contentEditable='false';
       remove.textContent='মুছুন';
-      remove.style.cssText='float:right;width:auto;padding:1px 7px;margin:0;border:0;background:#f1f1f1;color:#333;font-size:12px';
+      remove.style.cssText='justify-self:end;align-self:start;position:static;float:none;display:block;width:auto;min-width:48px;padding:2px 7px;margin:0;border:0;border-radius:4px;background:#f1f1f1;color:#333;font-size:12px;line-height:1.5;white-space:nowrap';
       line.append(remove);
     }
     remove.onclick=event=>{
