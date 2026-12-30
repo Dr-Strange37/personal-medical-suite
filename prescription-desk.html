@@ -88,6 +88,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
 @media(max-width:560px){.rx-patient-layout-list{grid-template-columns:1fr}}
 
 /* Direct-on-page Edit Header workspace */
+.rx-page-inline{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px}.rx-page-inline summary{cursor:pointer;font-weight:700;color:var(--accent);padding:5px}.rx-page-inline .rx-layout-controls{margin-top:8px}
 .rx-direct-toolbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 12px #0002;}
 .rx-direct-toolbar button,.rx-direct-toolbar select,.rx-direct-toolbar .rx-logo-button{width:auto;min-width:40px;min-height:42px;padding:6px 9px;font-size:13px;touch-action:manipulation;}
 .rx-direct-toolbar select{max-width:140px;}
@@ -133,8 +134,7 @@ dialog{width:min(700px,94vw);max-height:90vh;overflow:auto;border:1px solid var(
  <button type="button" id="othersToggle" aria-expanded="false" aria-controls="othersMenu">Others</button>
  <div id="othersMenu" role="group" aria-label="Other Prescription Desk screens" hidden>
   <button type="button" data-desk-page="Drug Database">Drug Database</button>
-  <button type="button" data-desk-page="Edit Header">Edit Header</button>
-  <button type="button" data-desk-page="Page Setup">Page Setup</button>
+  <button type="button" data-desk-page="Edit Page">Edit Page</button>
   <button type="button" data-desk-page="SMS">SMS</button>
  </div>
 </nav>
@@ -1070,17 +1070,10 @@ const pages = {
   'All Prescriptions': () => { $('savedSearch').hidden = false; $('savedSearch').value=''; drawRecords(true); records.hidden = false; show('All Prescriptions', records); },
   'Drug Database': openDrugDatabase,
   'Templates': openTemplateManager,
-  'Edit Header': () => { head.hidden = false; show('Edit Header', head); },
-  'Page Setup': () => {
-    const size = el('select', {}); size.append(new Option('A4'), new Option('A5'), new Option('letter'));
-    const m = el('input', { type:'number', value:10 });
-    show('Page Setup (Margin mm)', size, m, el('button', { textContent:'প্রয়োগ', onclick:() => { document.head.append(el('style', { textContent:`@page{size:${size.value};margin:${+m.value}mm}` })); closePage(); } }));
-  },
+  'Edit Page': () => window.openEditPage(),
   'SMS': () => location.href = `sms:${$('mobile').value}?&body=${encodeURIComponent('পরবর্তী সাক্ষাৎ: ' + $('follow').value)}`,
 };
-// The two newer editors are the active implementations; keep all existing screen actions.
-pages['Edit Header']=()=>window.openHeaderEditor();
-pages['Page Setup']=()=>window.openPageSetup();
+// One unified page editor replaces the separate Header and Page Setup screens.
 const primaryMenuPages=['New Prescription','All Prescriptions','Templates'];
 const othersMenu=$('othersMenu'),othersToggle=$('othersToggle'),menu=$('menu');
 const knownOtherPages=Object.keys(pages).filter(page=>!['New Prescription','All Prescriptions','Templates'].includes(page));
@@ -1119,7 +1112,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeOthers(
 const originalShow=show;
 show=function(title,...nodes){
  originalShow(title,...nodes);
- const menuPage=['All Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Header','SMS'].includes(title)?title:(title.startsWith('Page Setup')?'Page Setup':'New Prescription');
+ const menuPage=['All Prescriptions','Drug Database','Templates','Appointments','Payments','Edit Page','SMS'].includes(title)?title:'New Prescription';
  setActiveMenu(menuPage);
 };
 const originalClosePage=closePage;
@@ -1277,10 +1270,11 @@ function openPatientDetailsEditor(draft,renderPreview,status){
 
 function openHeaderEditor(){
  const pads=getPads(),initial=currentPad(),root=el('div',{className:'stack rx-header-editor rx-direct-editor'});
- let editing=initial.id,active=null,savedRange=null,drag=null,resize=null,scale=1,previewSheet=null;
+ let editing=initial.id,active=null,savedRange=null,drag=null,resize=null,layoutResize=null,scale=1,previewSheet=null;
  const pendingPads=new Map(pads.map(p=>[p.id,{...p,logo:p.logo&&typeof p.logo==='object'?{...p.logo}:null,headerPositions:{...(p.headerPositions||{})}}]));
  const cacheDraft=()=>{const p={...draft,logo:draft.logo?{...draft.logo}:null,headerPositions:{...(draft.headerPositions||{})}};delete p.patientLayout;pendingPads.set(editing,p)};
  const draft={...initial,logo:initial.logo&&typeof initial.logo==='object'?{...initial.logo}:null,patientLayout:getPatientLayout(),headerPositions:{...(initial.headerPositions||{})}};
+ const pageLayout=layoutCopy();
  const toolbar=el('div',{className:'rx-direct-toolbar','aria-label':'Formatting toolbar'});
  const chamber=el('select');chamber.setAttribute('aria-label','Chamber');pads.forEach(p=>chamber.append(new Option(p.name,p.id)));chamber.value=editing;
  const add=el('button',{type:'button',textContent:'＋',title:'New chamber'}),remove=el('button',{type:'button',textContent:'Delete chamber'});
@@ -1300,6 +1294,22 @@ function openHeaderEditor(){
  const logoButton=el('label',{className:'rx-logo-button',textContent:'Logo',title:'Upload or replace logo'}),upload=el('input',{type:'file',accept:'image/*','aria-label':'Upload logo'});logoButton.append(upload);toolbar.append(logoButton);
  const previewWrap=el('div',{className:'rx-direct-preview-wrap'}),stage=el('div',{className:'rx-direct-preview-stage'});
  const status=el('p',{className:'subtle','aria-live':'polite'});
+ const pageSettings=el('details',{className:'rx-page-inline',open:false});
+ const pageSummary=el('summary',{textContent:'Page & Section Setup'});
+ const pageGrid=el('div',{className:'grid rx-layout-controls'});
+ const pageInputs={};
+ const paperInput=el('select');Object.keys(PAPER).forEach(k=>paperInput.append(new Option(k,k)));
+ const marginInput=el('input',{type:'number',step:'1',min:'0',max:'30'});
+ const addPageField=(label,input)=>{const l=el('label',{textContent:label});l.append(input);pageGrid.append(l);return input};
+ addPageField('Paper size',paperInput);addPageField('Margin (mm)',marginInput);
+ Object.keys(DIM).forEach((key,i)=>{const input=el('input',{type:'number',step:'0.1',min:'0.5',max:'50'});pageInputs[key]=input;addPageField(LABELS[i]+' (cm)',input)});
+ const syncPageInputs=()=>{paperInput.value=pageLayout.paper||'A4';marginInput.value=Number(pageLayout.margin||0);Object.keys(DIM).forEach(k=>pageInputs[k].value=Number(pageLayout[k]).toFixed(1))};
+ syncPageInputs();
+ const updatePageValue=(key,input,min,max)=>{const n=Number(input.value);if(input.value!==''&&Number.isFinite(n)&&n>=min&&n<=max){pageLayout[key]=n;render()}};
+ paperInput.onchange=()=>{pageLayout.paper=paperInput.value;render()};
+ marginInput.oninput=()=>updatePageValue('margin',marginInput,0,30);
+ Object.keys(DIM).forEach(k=>pageInputs[k].oninput=()=>updatePageValue(k,pageInputs[k],0.5,50));
+ pageSettings.append(pageSummary,pageGrid);
  const actions=el('div',{className:'row'}),save=el('button',{type:'button',textContent:'Save'}),reset=el('button',{type:'button',textContent:'Reset'}),setDefault=el('button',{type:'button',textContent:'Set as default'});
  actions.append(save,reset,setDefault);
  const chamberName=el('input',{value:draft.name||'',placeholder:'Chamber name','aria-label':'Chamber name'});
@@ -1309,8 +1319,8 @@ function openHeaderEditor(){
  const pos=(node,key)=>{const p=draft.headerPositions[key]||{};node.style.position='relative';node.style.left=(Number(p.x)||0)+'mm';node.style.top=(Number(p.y)||0)+'mm';node.dataset.headerBlock=key};
  const attachBlock=(node,key)=>{if(!node)return;pos(node,key);node.contentEditable='true';node.spellcheck=true;node.classList.add('rx-direct-editable');node.addEventListener('focus',()=>setActive(node));node.addEventListener('pointerup',()=>{setActive(node);remember()});node.addEventListener('keyup',remember);node.addEventListener('input',()=>{remember();status.textContent='Unsaved edits · press Save to keep changes.'});const grip=el('button',{type:'button',className:'rx-move-handle',textContent:'⠿',title:'Drag to move'});grip.setAttribute('aria-label','Move '+key);grip.contentEditable='false';node.append(grip);const sizeGrip=el('button',{type:'button',className:'rx-block-resize',textContent:'↔',title:'Drag to resize width'});sizeGrip.contentEditable='false';node.append(sizeGrip);sizeGrip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();resize={key,x:e.clientX,width:node.getBoundingClientRect().width/scale,pointerId:e.pointerId};sizeGrip.setPointerCapture(e.pointerId)});sizeGrip.addEventListener('pointermove',e=>{if(!resize||resize.key!==key||resize.pointerId!==e.pointerId)return;e.preventDefault();const w=Math.max(12,Math.min(180,resize.width+(e.clientX-resize.x)/scale));node.style.width=(w/pxPerMm)+'mm'});const sizeEnd=e=>{if(resize?.key===key&&resize.pointerId===e.pointerId){const p=draft.headerPositions[key]||{x:0,y:0};p.width=Math.round(node.getBoundingClientRect().width/scale/pxPerMm*10)/10;draft.headerPositions[key]=p;resize=null;status.textContent='Header block width changed · press Save.'}};sizeGrip.addEventListener('pointerup',sizeEnd);sizeGrip.addEventListener('pointercancel',sizeEnd);grip.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const p=draft.headerPositions[key]||{x:0,y:0};drag={key,x:e.clientX,y:e.clientY,baseX:Number(p.x)||0,baseY:Number(p.y)||0,pointerId:e.pointerId};grip.setPointerCapture(e.pointerId)});grip.addEventListener('pointermove',e=>{if(!drag||drag.key!==key||drag.pointerId!==e.pointerId)return;e.preventDefault();const p=draft.headerPositions[key]||{x:0,y:0};p.x=Math.round((drag.baseX+(e.clientX-drag.x)/scale/pxPerMm)*10)/10;p.y=Math.round((drag.baseY+(e.clientY-drag.y)/scale/pxPerMm)*10)/10;draft.headerPositions[key]=p;node.style.left=p.x+'mm';node.style.top=p.y+'mm'});const finish=e=>{if(drag?.key===key&&drag.pointerId===e.pointerId){drag=null;status.textContent='Position changed · press Save.'}};grip.addEventListener('pointerup',finish);grip.addEventListener('pointercancel',finish)};
  const buildPreview=()=>{
-  const sheet=buildSheet(false,layoutCopy(),false,draft,draft.patientLayout,true);
-  sheet.classList.add('rx-direct-sheet');sheet.style.width=Number(layoutCopy().pageWidth)+'cm';sheet.style.minHeight=Number(layoutCopy().pageHeight)+'cm';sheet.style.maxWidth='none';sheet.style.transformOrigin='top left';
+  const sheet=buildSheet(false,pageLayout,true,draft,draft.patientLayout,true);
+  sheet.classList.add('rx-direct-sheet');sheet.style.width=Number(pageLayout.pageWidth)+'cm';sheet.style.minHeight=Number(pageLayout.pageHeight)+'cm';sheet.style.maxWidth='none';sheet.style.transformOrigin='top left';
   const head=sheet.querySelector('.head:not(.footer)');
   if(head){
    const logo=head.querySelector('.rx-logo-wrap');
@@ -1364,12 +1374,32 @@ function openHeaderEditor(){
   }
   return sheet;
  };
- const render=()=>{
-  previewSheet=buildPreview();stage.replaceChildren(previewSheet);
-  const layout=layoutCopy(),raw=previewSheet.getBoundingClientRect().width||Number(layout.pageWidth)*96/2.54;
+ const refreshPagePreview=()=>{
+  if(!previewSheet)return;
+  previewSheet.style.width=Number(pageLayout.pageWidth)+'cm';
+  previewSheet.style.minHeight=Number(pageLayout.pageHeight)+'cm';
+  previewSheet.querySelectorAll('.b').forEach(node=>{const wk=node.dataset.widthKey,hk=node.dataset.heightKey;if(wk)node.style.width=Number(pageLayout[wk])+'cm';if(hk)node.style.minHeight=Number(pageLayout[hk])+'cm'});
+  const raw=previewSheet.getBoundingClientRect().width||Number(pageLayout.pageWidth)*96/2.54;
   const available=Math.max(220,previewWrap.clientWidth-16);scale=Math.min(1,available/raw);
   previewSheet.style.transform='scale('+scale+')';stage.style.width=(raw*scale)+'px';stage.style.height=(previewSheet.offsetHeight*scale)+'px';
  };
+ const render=()=>{previewSheet=buildPreview();stage.replaceChildren(previewSheet);refreshPagePreview();syncPageInputs()};
+ const dimFor=(key,edge)=>key.includes('|')?(edge==='e'?key.split('|')[0]:edge==='s'?key.split('|')[1]:null):key;
+ stage.addEventListener('pointerdown',e=>{
+  const handle=e.target.closest('.rx-resize-handle');if(!handle)return;e.preventDefault();
+  const edge=handle.dataset.resizeEdge,key=handle.dataset.resizeKey,keys=(edge==='se'||edge==='page-corner')?key.split('|'):[dimFor(key,edge)];
+  const valid=keys.filter(Boolean);if(!valid.length)return;
+  layoutResize={pointerId:e.pointerId,x:e.clientX,y:e.clientY,values:Object.fromEntries(valid.map(k=>[k,Number(pageLayout[k])])),keys:valid};
+  try{handle.setPointerCapture(e.pointerId)}catch(_){}
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!layoutResize||layoutResize.pointerId!==e.pointerId)return;e.preventDefault();
+  const dx=(e.clientX-layoutResize.x)/(37.795*scale),dy=(e.clientY-layoutResize.y)/(37.795*scale);
+  layoutResize.keys.forEach(k=>{const delta=k.toLowerCase().includes('width')?dx:dy;pageLayout[k]=Math.max(0.5,Math.min(50,Math.round((layoutResize.values[k]+delta)*10)/10));pageInputs[k].value=pageLayout[k].toFixed(1)});
+  refreshPagePreview();
+ });
+ const finishLayoutResize=e=>{if(layoutResize&&layoutResize.pointerId===e.pointerId){layoutResize=null;status.textContent='Page or section size changed · press Save.'}};
+ stage.addEventListener('pointerup',finishLayoutResize);stage.addEventListener('pointercancel',finishLayoutResize);
  const sync=()=>{
   draft.name=chamberName.value.trim();draft.headerPositions={...(draft.headerPositions||{})};
   if(previewSheet){
@@ -1387,13 +1417,13 @@ function openHeaderEditor(){
  add.onclick=()=>{sync();cacheDraft();const p={id:'pad-'+Date.now(),name:'New chamber',doctor:'',header:'',address:'',phone:'',footer:'',logo:null,headerPositions:{},isDefault:false};pendingPads.set(p.id,p);editing=p.id;applyHeader(p);chamber.append(new Option(p.name,p.id));chamber.value=p.id;chamberName.value=p.name;render();status.textContent='New chamber draft. Add text directly on the page and Save.'};
  remove.onclick=()=>{if(pendingPads.size<2){status.textContent='At least one chamber must remain.';return}if(!confirm('Delete this chamber header?'))return;pendingPads.delete(editing);let next=[...pendingPads.values()];if(!next.some(p=>p.isDefault))next[0].isDefault=true;pendingPads.clear();next.forEach(p=>pendingPads.set(p.id,p));editing=next.find(p=>p.isDefault).id;const chosen=pendingPads.get(editing);applyHeader(chosen);chamber.replaceChildren(...next.map(p=>new Option(p.name,p.id)));chamber.value=editing;chamberName.value=draft.name;render();status.textContent='Chamber removed from this draft. Press Save to keep the change.'};
  upload.onchange=async()=>{const file=upload.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){status.textContent='Choose an image file.';return}try{const bitmap=await createImageBitmap(file),factor=Math.min(1,480/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*factor));canvas.height=Math.max(1,Math.round(bitmap.height*factor));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();draft.logo={...(draft.logo||{}),data:canvas.toDataURL('image/webp',0.65),width:draft.logo?.width||24,x:draft.logo?.x||0,y:draft.logo?.y||0,align:draft.logo?.align||'left'};render();status.textContent='Logo added. Drag its handle to position it; press Save.'}catch(e){status.textContent='Could not read this image. Try a smaller JPG or PNG.'}};
- save.onclick=()=>{sync();if(!draft.name){status.textContent='Enter a chamber name first.';chamberName.focus();return}cacheDraft();let next=[...pendingPads.values()].map(p=>({...p,logo:p.logo?{...p.logo}:null,headerPositions:{...(p.headerPositions||{})}}));if(!next.some(p=>p.isDefault))next[0].isDefault=true;if(store('rx-pads',next)&&store('rx-patient-layout',draft.patientLayout)){pendingPads.clear();next.forEach(p=>pendingPads.set(p.id,p));fillPadSelect(editing);$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'');status.textContent='All chamber headers and patient detail layout saved on this device.'}else status.textContent='Save failed. Previous saved data was kept.'};
- reset.onclick=()=>{if(!confirm('Reset patient detail order, widths, header positions and logo position to defaults? Header text and chamber records will be kept.'))return;draft.patientLayout=defaultPatientLayout();draft.headerPositions={};if(draft.logo)draft.logo={...draft.logo,x:0,y:0,width:24};render();status.textContent='Layout reset in this draft. Press Save to keep it.'};
+ save.onclick=()=>{sync();if(!draft.name){status.textContent='Enter a chamber name first.';chamberName.focus();return}cacheDraft();let next=[...pendingPads.values()].map(p=>({...p,logo:p.logo?{...p.logo}:null,headerPositions:{...(p.headerPositions||{})}}));if(!next.some(p=>p.isDefault))next[0].isDefault=true;if(store('rx-pads',next)&&store('rx-patient-layout',draft.patientLayout)&&store('rx-layout',pageLayout)){pendingPads.clear();next.forEach(p=>pendingPads.set(p.id,p));fillPadSelect(editing);$('letterhead').innerHTML=cleanHeaderHTML(draft.header||'');status.textContent='All chamber headers and patient detail layout saved on this device.'}else status.textContent='Save failed. Previous saved data was kept.'};
+ reset.onclick=()=>{if(!confirm('Reset page size, section sizes, patient detail layout, header positions and logo position to defaults? Header text and chamber records will be kept.'))return;draft.patientLayout=defaultPatientLayout();draft.headerPositions={};Object.assign(pageLayout,{...DIM,paper:'A4',margin:0});syncPageInputs();if(draft.logo)draft.logo={...draft.logo,x:0,y:0,width:24};render();status.textContent='Page layout reset in this draft. Press Save to keep it.'};
  setDefault.onclick=()=>{pendingPads.forEach((p,id)=>pendingPads.set(id,{...p,isDefault:false}));draft.isDefault=true;status.textContent='This chamber becomes default when you press Save.'};
  chamberName.oninput=()=>{draft.name=chamberName.value;const opt=chamber.selectedOptions[0];if(opt)opt.textContent=draft.name||'Chamber'};
  const toolbarRow=el('div',{className:'rx-chamber-row'});toolbarRow.append(chamber,add,remove,chamberName);
- root.append(toolbarRow,toolbar,previewWrap,actions,status);
- previewWrap.append(stage);show('Edit Header',root);requestAnimationFrame(render);
+ root.append(toolbarRow,pageSettings,toolbar,previewWrap,actions,status);
+ previewWrap.append(stage);show('Edit Page',root);requestAnimationFrame(render);
  if(typeof ResizeObserver!=='undefined'){const observer=new ResizeObserver(render);observer.observe(previewWrap);root._previewObserver=observer}
  document.addEventListener('selectionchange',remember);
 }
@@ -1532,8 +1562,7 @@ drawRecords=searchSaved=>{
 const oldDraw=drawMeds;drawMeds=()=>{oldDraw();$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const i=Number(line.dataset.rxMedication),remove=line.querySelector('[data-rx-medication-remove]');let tools=line.querySelector('[data-rx-tools]');if(!tools){tools=el('span',{className:'noprint',contentEditable:'false'});tools.dataset.rxTools='1';for(const d of [-1,1]){const b=el('button',{type:'button',textContent:d<0?'↑':'↓'});b.dataset.move=d;tools.append(b);}line.append(tools);if(remove)tools.append(remove);}tools.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{const j=i+Number(b.dataset.move);if(j<0||j>=meds.length)return;[meds[i],meds[j]]=[meds[j],meds[i]];drawMeds();});});};
 $('editor').addEventListener('input',()=>{$('editor').querySelectorAll('[data-rx-medication]').forEach(line=>{const text=line.querySelector('[data-rx-medication-text]');if(!text)return;const copy=text.cloneNode(true);copy.querySelector('[data-rx-medication-number]')?.remove();meds[Number(line.dataset.rxMedication)]=copy.textContent.trim();});});
 drawMeds();
-window.openHeaderEditor=openHeaderEditor;
-window.openPageSetup=openPageSetup;
+window.openEditPage=openHeaderEditor;
 })();
 </script>
 </body>
