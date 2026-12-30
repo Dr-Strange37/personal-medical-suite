@@ -520,119 +520,76 @@ $('editor').oninput=saveEditorSelection;
 $('editor').onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
 $('up').onchange = e => $('files').replaceChildren(...[...e.target.files].map(f => el('img', { src:URL.createObjectURL(f), alt:f.name })));
 
-// templates
-[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Inv']].forEach(([k,title]) => {
-  const pick = el('select', {}), key = 'rx-t-' + k;
-  const draw = () => pick.replaceChildren(new Option(title + ' template', ''), ...Object.keys(load(key, {})).map(n => new Option(n)));
-  const add = el('button', { textContent:'Add', title:'Save ' + title + ' template', onclick:() => {
-    const n = prompt('Template name'); if (!n) return;
-    const t = load(key, {});
-    t[n] = k === 'treat' ? { meds, advice:$('advice').value } : k === 'drug' ? meds.at(-1) : $(k).value;
-    if (t[n] && store(key, t)) draw();
-  }});
-  pick.onchange = () => {
-    const v = load(key, {})[pick.value]; if (!v) return;
-    if (k === 'treat') { meds.push(...v.meds); $('advice').value += v.advice; drawMeds(); }
-    else if (k === 'drug') { meds.push(v); drawMeds(); }
-    else $(k).value += ($(k).value ? '\n' : '') + v;
-    pick.value = '';
-  };
-  const row = el('div', { className:'row' }); pick.style.flex = 1; pick.style.width = 'auto';
-  row.append(pick, add); $('tpl').append(row); draw();
-});
-
-// calculators
-$('bmr').onclick = () => {
-  const w = +$('wt').value, h = (+$('ft').value*12 + +$('in').value)*2.54, a = parseFloat($('age').value), sex = $('sex').value;
-  $('calc2').textContent = w && h && a >= 18 && (sex === 'Male' || sex === 'Female')
-    ? 'BMR (Mifflin-St Jeor): ' + Math.round(10*w + 6.25*h - 5*a + (sex === 'Male' ? 5 : -161)) + ' kcal/দিন'
-    : 'ওজন, উচ্চতা, বয়স (১৮+) ও লিঙ্গ দিন';
-};
-['iu','zx','zm','zs'].forEach(f => $(f).oninput = () => {
-  const out = [];
-  if (+$('iu').value && +$('wt').value) out.push('মোট insulin: ' + ($('iu').value * $('wt').value).toFixed(1) + ' unit/দিন');
-  if ($('zx').value && $('zm').value && +$('zs').value) out.push('Z-score (আনুমানিক): ' + (($('zx').value - $('zm').value) / $('zs').value).toFixed(2));
-  $('calc2').textContent = out.join(' | ');
-});
-
-// Customizable Drug Database and template manager.
-
-async function openDrugDatabase(){
- const status=el('p',{className:'subtle',textContent:'Connecting to local Drug Database…'});
- const search=el('input',{placeholder:'Search brand, generic, strength, company or DAR'});
- const system=el('select',{});[['allopathic','Allopathic (default)'],['all','All systems'],['ayurvedic','Ayurvedic'],['herbal','Herbal'],['homeopathic_and_biochemic','Homeopathic / Biochemic'],['unani','Unani']].forEach(([v,t])=>system.append(new Option(t,v)));
- const importButton=el('button',{textContent:'Download / re-import medicine catalogue'});
- const results=el('div',{className:'stack'}),personal=el('div',{className:'stack'});
- const generic=el('input',{placeholder:'Generic name *'}),brand=el('input',{placeholder:'Brand name'}),strength=el('input',{placeholder:'Strength'}),form=el('input',{placeholder:'Dosage form (Tab / Cap / Syp)'}),company=el('input',{placeholder:'Manufacturer'}),price=el('input',{placeholder:'Pack / price'}),defaultDose=el('input',{placeholder:'Verified default dose (optional)'}),defaultMeal=el('select',{}),source=el('input',{placeholder:'Notes / source checked'});
- defaultMeal.append(new Option('Default meal instruction (optional)',''),new Option('খাবার আগে','খাবার আগে'),new Option('খাবার পরে','খাবার পরে'));
- const add=el('button',{textContent:'Add personal medicine'});
- const searchBox=el('div',{className:'stack'});
- const datasetNote=el('p',{className:'subtle',textContent:'BDMedData / DGDA-derived snapshot: December 2025. The dataset contains 51,755 registered product records: 35,015 Allopathic, 8,263 Unani, 5,138 Ayurvedic, 2,481 Homeopathic / Biochemic and 858 Herbal. This is not a live update. Listed prices may be outdated; verify current price and registration before use. Human and veterinary products are labelled separately.'});
- const sources=el('div',{className:'row'});
- [['BDMedData source, methods and licence','https://ccds.ai/projects/BDMedData'],['Curex live brand directory (not imported)','https://curex.bd/brands'],['DGHS FHIR registered-drug terminology','https://fhir.dghs.gov.bd/core/0.4.7/ValueSet-dgda-registered-drugs.html']].forEach(([label,url])=>{const a=el('a',{textContent:label});a.href=url;a.target='_blank';a.rel='noopener noreferrer';sources.append(a)});
- searchBox.append(el('h3',{textContent:'National registered medicine catalogue'}),status,importButton,datasetNote,sources,search,system,results);
- const personalForm=el('div',{className:'stack'});personalForm.append(el('h3',{textContent:'Add personal medicine entry'}),generic,brand,strength,form,company,price,defaultDose,defaultMeal,source,add);
- const personalBox=el('div',{className:'stack'});personalBox.append(el('h3',{textContent:'My personal medicine entries'}),personal);
- show('Drug Database',searchBox,personalForm,personalBox);
- let info={count:0,personal:[]},editingMedicineId=null;
- const useMedicine=m=>{chooseDrug(m);closePage()};
- const drawPersonal=()=>{
-  personal.replaceChildren();
-  if(!info.personal.length){personal.append(el('p',{className:'subtle',textContent:'No personal medicine entries added.'}));return}
-  info.personal.forEach(m=>{
-   const row=el('section',{className:'stack'});row.append(el('strong',{textContent:[m.brand,m.strength,m.generic].filter(Boolean).join(' · ')}),el('p',{textContent:[m.form,m.manufacturer,m.price].filter(Boolean).join(' · ')}),el('p',{textContent:[m.defaultDose?'Default dose: '+m.defaultDose:'',m.defaultMeal?'Meal: '+m.defaultMeal:''].filter(Boolean).join(' · ')||'No default dose or meal instruction saved.'}));
-   const actions=el('div',{className:'row'});actions.append(el('button',{textContent:'Edit defaults',onclick:()=>{generic.value=m.generic||'';brand.value=m.brand||'';strength.value=m.strength||'';form.value=m.form||'';company.value=m.manufacturer||'';price.value=m.price||'';defaultDose.value=m.defaultDose||'';defaultMeal.value=m.defaultMeal||'';source.value=m.source||'';editingMedicineId=m.id;add.textContent='Update personal medicine';}}),el('button',{textContent:'Use',onclick:()=>useMedicine(m)}),el('button',{textContent:'Delete',onclick:async()=>{if(!confirm('Delete this personal medicine entry?'))return;await rpc('drugdb:delete',{id:m.id});info.personal=await rpc('drugdb:personal');drugCatalogueInfo={...(drugCatalogueInfo||{}),personal:info.personal};drawPersonal()}}));row.append(actions);personal.append(row);
-  });
- };
- const drawResults=async()=>{
-  const q=search.value.trim();results.replaceChildren();
-  if(q.length<2){results.append(el('p',{className:'subtle',textContent:'Enter at least 2 characters to search.'}));return}
-  if(!info.count){results.append(el('p',{className:'subtle',textContent:'Download and import the catalogue first.'}));return}
-  try{
-   const found=await rpc('drugdb:search',{query:q,system:system.value});
-   if(!found.length){results.append(el('p',{className:'subtle',textContent:'No matching registered products found.'}));return}
-   results.append(el('p',{className:'subtle',textContent:'Showing '+found.length+' matching result(s), maximum 50.'}));
-   found.forEach(m=>{
-    const details=[m.generic,m.form,m.manufacturer,m.priceBDT?'Listed price: ৳'+m.priceBDT:'',m.useFor?'Use: '+m.useFor:'',m.dar?'DAR: '+m.dar:'',m.systemName!=='Allopathic'?m.systemName:''].filter(Boolean).join(' · ');
-    const row=el('section',{className:'stack'});row.append(el('strong',{textContent:(m.brand||m.generic||'Unnamed product')+(m.strength?' · '+m.strength:'')}),el('p',{textContent:details}),el('button',{textContent:'Add to prescription',onclick:()=>useMedicine(m)}));results.append(row);
-   });
-  }catch(error){results.append(el('p',{className:'subtle',textContent:'Search error: '+error.message}))}
- };
- try{
-  await migrateLegacyDrugEntries();
-  info=await rpc('drugdb:init');info.personal=info.personal||[];drugCatalogueInfo={count:info.count,personal:info.personal};
-  status.textContent=info.count?info.count.toLocaleString()+' records imported · Snapshot '+(info.meta?.snapshotDate||'December 2025'):'No national catalogue imported yet. Download size is approximately 15 MB.';
-  drawPersonal();
- }catch(error){status.textContent='Database connection error: '+error.message}
- importButton.onclick=async()=>{importButton.disabled=true;importButton.textContent='Importing…';try{const result=await rpc('drugdb:import');info.count=result.count;info.meta=result.meta;status.textContent=result.status;drawResults()}catch(error){status.textContent='Import failed: '+error.message}finally{importButton.disabled=false;importButton.textContent='Download / re-import medicine catalogue'}};
- let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(drawResults,220)};system.onchange=drawResults;
- add.onclick=async()=>{try{await rpc('drugdb:save',{id:editingMedicineId??undefined,generic:generic.value,brand:brand.value,strength:strength.value,form:form.value,manufacturer:company.value,price:price.value,defaultDose:defaultDose.value,defaultMeal:defaultMeal.value,source:source.value});editingMedicineId=null;[generic,brand,strength,form,company,price,defaultDose,defaultMeal,source].forEach(x=>x.value='');add.textContent='Add personal medicine';info.personal=await rpc('drugdb:personal');drugCatalogueInfo={...(drugCatalogueInfo||{}),personal:info.personal};drawPersonal()}catch(error){alert(error.message)}};
+// Templates: quick-save from the live prescription and apply by category.
+const TEMPLATE_TYPES=[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Investigation']];
+function captureTreatmentTemplate(){
+ const fields={};
+ ['dx','cc','oe','ix','dh','past','present','notes','advice','follow'].forEach(id=>fields[id]=$(id).value||'');
+ return {schema:2,meds:[...meds],fields};
 }
-function applyTemplate(type,value){
- if(type==='drug'){meds.push(String(value));drawMeds();return}
- if(type==='treat'){if(value&&typeof value==='object'){meds.push(...(value.meds||[]));$('advice').value+=value.advice?($('advice').value?'\n':'')+value.advice:'';drawMeds()}else $('advice').value+=($('advice').value?'\n':'')+String(value||'');return}
- const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];if(field)$(field).value+=($(field).value?'\n':'')+String(value||'');
+function captureTemplate(type){
+ if(type==='drug')return {schema:2,meds:[...meds]};
+ if(type==='treat')return captureTreatmentTemplate();
+ const field={advice:'advice',cc:'cc',oe:'oe',ix:'ix'}[type];
+ return field?$(field).value:'';
+}
+function appendTemplateText(field,value){
+ const text=String(value||'').trim();if(!text)return;
+ $(field).value+=$(field).value.trim()?'\n'+text:text;
+}
+function templateEditorValue(type,value){
+ if(type==='drug')return (Array.isArray(value)?value:(value?.meds||[value])).filter(v=>typeof v==='string').join('\n');
+ if(type==='treat'){
+  const fields=value?.fields&&typeof value.fields==='object'?value.fields:{advice:value?.advice||''};
+  return JSON.stringify({meds:Array.isArray(value?.meds)?value.meds:[],fields},null,2);
+ }
+ return String(value??'');
 }
 function openTemplateManager(){
- const types=[['drug','Drug'],['treat','Treatment'],['advice','Advice'],['cc','C/C'],['oe','O/E'],['ix','Inv']];
- const type=el('select',{});types.forEach(([v,t])=>type.append(new Option(t,v)));
- const name=el('input',{placeholder:'Template name'}),content=el('textarea',{placeholder:'Template content'}),save=el('button',{textContent:'Save template'}),status=el('p',{className:'subtle',textContent:'Create, edit, apply or delete saved templates.'}),list=el('div',{className:'stack'});
+ const type=el('select',{});TEMPLATE_TYPES.forEach(([v,t])=>type.append(new Option(t,v)));
+ const name=el('input',{placeholder:'Template name'});
+ const content=el('textarea',{placeholder:'Template content (one medicine per line for Drug; structured JSON for Treatment)'});
+ content.rows=10;
+ const save=el('button',{textContent:'Save template'}),cancel=el('button',{textContent:'Clear'}),status=el('p',{className:'subtle',textContent:'Create, edit, apply or delete templates. Treatment templates include every clinical field and all medicines.'}),list=el('div',{className:'stack'});
  let editing=null;
+ const clearForm=()=>{editing=null;name.value='';content.value='';save.textContent='Save template'};
  const draw=()=>{
   list.replaceChildren();const data=load('rx-t-'+type.value,{});
   Object.entries(data).forEach(([templateName,value])=>{
-   const editText=type.value==='treat'&&value&&typeof value==='object'?String(value.advice||''):String(value??'');
-   const displayText=type.value==='treat'&&value&&typeof value==='object'?[...(value.meds||[]),value.advice||''].filter(Boolean).join('\n'):editText;
-   const row=el('section',{className:'stack'});row.append(el('strong',{textContent:templateName}),el('p',{textContent:displayText||'Saved treatment template'}));
+   const row=el('section',{className:'stack'});
+   const preview=type.value==='treat'&&value&&typeof value==='object'
+    ?[...(value.meds||[]),...Object.entries(value.fields||{advice:value.advice||''}).filter(([,v])=>String(v||'').trim()).map(([k,v])=>k+': '+v)].join('\n')
+    :templateEditorValue(type.value,value);
+   row.append(el('strong',{textContent:templateName}),el('p',{textContent:preview||'Empty template'}));
    const actions=el('div',{className:'row'});
-   actions.append(el('button',{textContent:'Use',onclick:()=>{applyTemplate(type.value,value);status.textContent='Template applied.'}}),el('button',{textContent:'Edit',onclick:()=>{editing=templateName;name.value=templateName;content.value=editText;save.textContent='Update template'}}),el('button',{textContent:'Delete',onclick:()=>{if(!confirm('Delete this template?'))return;const next=load('rx-t-'+type.value,{});delete next[templateName];store('rx-t-'+type.value,next);draw()}}));
+   actions.append(
+    el('button',{textContent:'Select / Apply',onclick:()=>{applyTemplate(type.value,value);status.textContent='Template applied to its matching prescription section(s).'}}),
+    el('button',{textContent:'Edit',onclick:()=>{editing=templateName;name.value=templateName;content.value=templateEditorValue(type.value,value);save.textContent='Update template';status.textContent='Edit the selected template, then save.'}}),
+    el('button',{textContent:'Delete',onclick:()=>{if(!confirm('Delete this template?'))return;const next=load('rx-t-'+type.value,{});delete next[templateName];if(store('rx-t-'+type.value,next)){if(editing===templateName)clearForm();draw();}}})
+   );
    row.append(actions);list.append(row);
   });
   if(!list.children.length)list.append(el('p',{className:'subtle',textContent:'No templates saved in this category yet.'}));
  };
- type.onchange=()=>{editing=null;name.value='';content.value='';save.textContent='Save template';draw()};
- save.onclick=()=>{const n=name.value.trim(),v=content.value.trim();if(!n||!v){status.textContent='Enter a template name and content.';return}const data=load('rx-t-'+type.value,{});const previous=editing?data[editing]:null;if(editing&&editing!==n)delete data[editing];data[n]=type.value==='treat'?{meds:previous?.meds||[],advice:v}:v;if(store('rx-t-'+type.value,data)){editing=null;name.value='';content.value='';save.textContent='Save template';status.textContent='Template saved.';draw()}};
- const form=el('div',{className:'stack'});form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,save,status);
+ type.onchange=()=>{clearForm();draw()};
+ cancel.onclick=()=>{clearForm();status.textContent='Form cleared.'};
+ save.onclick=()=>{
+  const n=name.value.trim(),raw=content.value.trim();if(!n||!raw){status.textContent='Enter a template name and content.';return}
+  let value=raw;
+  if(type.value==='drug')value={schema:2,meds:raw.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)};
+  if(type.value==='treat'){
+   try{const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||!Array.isArray(parsed.meds)||!parsed.fields||typeof parsed.fields!=='object')throw Error('Treatment template must contain medicines and fields.');value={schema:2,meds:parsed.meds.filter(v=>typeof v==='string'),fields:parsed.fields};}
+   catch(error){status.textContent='Treatment format is invalid: '+error.message;return}
+  }
+  const data=load('rx-t-'+type.value,{});
+  if(editing&&editing!==n)delete data[editing];
+  data[n]=value;
+  if(store('rx-t-'+type.value,data)){clearForm();status.textContent='Template saved.';draw();drawQuickTemplatePickers();}
+ };
+ const form=el('div',{className:'stack'});
+ form.append(el('h3',{textContent:'Add or edit template'}),el('label',{textContent:'Template type'}),type,el('label',{textContent:'Template name'}),name,el('label',{textContent:'Template content'}),content,el('div',{className:'row'}));
+ form.lastChild.append(save,cancel);
+ form.append(status);
  show('Templates',form,list);draw();
 }
 
