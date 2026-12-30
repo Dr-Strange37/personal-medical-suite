@@ -204,7 +204,8 @@ function drawMeds() {
       remove.dataset.rxMedicationRemove='true';
       remove.contentEditable='false';
       remove.textContent='মুছুন';
-      remove.style.cssText='justify-self:end;align-self:start;position:static;float:none;display:block;width:auto;min-width:48px;padding:2px 7px;margin:0;border:0;border-radius:4px;background:#f1f1f1;color:#333;font-size:12px;line-height:1.5;white-space:nowrap';
+      remove.style.cssText='justify-self:end;align-self:start;position:static;float:none;display:block;width:auto;min-width:48px;padding:2px 7px;margin:0;border:0;border-radius:4px;background:#f1f1f1;color:#333;font-size:12px;line-height:1.5;white-space:nowrap;user-select:none;-webkit-user-select:none;';
+      remove.draggable=false;
       line.append(remove);
     }
     remove.onclick=event=>{
