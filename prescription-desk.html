@@ -558,11 +558,12 @@ function templateTextLines(value){
  return String(value??'').split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
 }
 function templateKey(value){return String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase()}
+function templateFieldSeparator(field){return $(field)?.tagName==='TEXTAREA'?'\n':' ; '}
 function appendUniqueTemplateText(field,value,undo){
  const incoming=templateTextLines(value);if(!incoming.length)return;
- const existing=templateTextLines($(field).value),seen=new Set(existing.map(templateKey)),added=[];
+ const separator=templateFieldSeparator(field),existing=String($(field).value||'').split(separator).map(v=>v.trim()).filter(Boolean),seen=new Set(existing.map(templateKey)),added=[];
  incoming.forEach(line=>{const key=templateKey(line);if(key&&!seen.has(key)){existing.push(line);seen.add(key);added.push(line)}});
- if(added.length){$(field).value=existing.join('\n');undo.fields.push({field,lines:added})}
+ if(added.length){$(field).value=existing.join(separator);undo.fields.push({field,lines:added,separator})}
 }
 function captureTreatmentTemplate(){
  const fields={};TEMPLATE_FIELDS.forEach(id=>fields[id]=$(id).value||'');
@@ -620,9 +621,9 @@ function undoLastTemplate(){
  undo.meds.forEach(row=>{const index=meds.indexOf(row);if(index>=0)meds.splice(index,1)});
  if(undo.meds.length)drawMeds();
  undo.fields.forEach(change=>{
-  const current=templateTextLines($(change.field).value);
+  const current=String($(change.field).value||'').split(change.separator||'\n').map(v=>v.trim()).filter(Boolean);
   const remove=new Set(change.lines.map(templateKey));
-  $(change.field).value=current.filter(line=>!remove.has(templateKey(line))).join('\n');
+  $(change.field).value=current.filter(line=>!remove.has(templateKey(line))).join(change.separator||'\n');
  });
  lastTemplateUndo=null;
  $('tplUndo').hidden=true;
