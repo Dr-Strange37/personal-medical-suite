@@ -1,18 +1,23 @@
-const CACHE_NAME = "medical-suite-v139";
+const CACHE_VERSION = "v140";
+const CACHE_NAME = `medical-suite-${CACHE_VERSION}`;
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.json",
   "./sw.js",
   "./modules.js?v=114",
-  "./prescription-desk.html?v=81",
+  "./prescription-desk.html?v=85",
   "./assets/shifa-mark.svg"
 ];
+const APP_SCOPE = new URL("./", self.registration.scope);
+const INDEX_URL = new URL("./index.html", APP_SCOPE).href;
+const DESK_URL = new URL("./prescription-desk.html?v=85", APP_SCOPE).href;
+const DATA_PATH = new URL("./data/", APP_SCOPE).pathname;
 
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_FILES))
+      .then(cache => cache.addAll(APP_FILES.map(path => new URL(path, APP_SCOPE).href)))
       .then(() => self.skipWaiting())
   );
 });
@@ -30,28 +35,49 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET") return;
-  const url = new URL(event.request.url);
+  const request = event.request;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (event.request.mode === "navigate") {
+  if (request.mode === "navigate") {
+    const isDesk = url.pathname === new URL("./prescription-desk.html", APP_SCOPE).pathname;
+    const fallbackUrl = isDesk ? DESK_URL : INDEX_URL;
     event.respondWith(
-      fetch(event.request).then(response => {
+      fetch(request).then(response => {
         if (response && response.ok) {
           const copy = response.clone();
           event.waitUntil(
-            caches.open(CACHE_NAME).then(cache => cache.put("./index.html", copy))
+            caches.open(CACHE_NAME).then(cache => cache.put(request, copy))
           );
         }
         return response;
       }).catch(async () =>
-        await caches.match("./index.html") || await caches.match("./")
+        await caches.match(request) ||
+        await caches.match(fallbackUrl) ||
+        await caches.match(INDEX_URL) ||
+        await caches.match(new URL("./", APP_SCOPE).href)
       )
     );
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
-  );
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+
+    try {
+      const response = await fetch(request);
+      if (response && response.ok && url.pathname.startsWith(DATA_PATH)) {
+        const copy = response.clone();
+        event.waitUntil(
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy))
+        );
+      }
+      return response;
+    } catch {
+      return Response.error();
+    }
+  })());
 });
