@@ -7,13 +7,13 @@ const APP_FILES = [
   "./sw.js",
   "./modules.js?v=118",
   "./settings-studio.js?v=1",
-  "./prescription-desk.html?v=101",
+  "./prescription-desk.html?v=102",
   "./assets/shifa-mark.svg?v=142",
   "./assets/shifa-mark.jpg"
 ];
 const APP_SCOPE = new URL("./", self.registration.scope);
 const INDEX_URL = new URL("./index.html", APP_SCOPE).href;
-const DESK_URL = new URL("./prescription-desk.html?v=101", APP_SCOPE).href;
+const DESK_URL = new URL("./prescription-desk.html?v=102", APP_SCOPE).href;
 const DATA_PATH = new URL("./data/", APP_SCOPE).pathname;
 
 self.addEventListener("install", event => {
