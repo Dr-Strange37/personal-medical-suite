@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v167";
+const CACHE_VERSION = "v168";
 const CACHE_NAME = `medical-suite-${CACHE_VERSION}`;
 const APP_FILES = [
   "./",
@@ -6,6 +6,7 @@ const APP_FILES = [
   "./manifest.json",
   "./sw.js",
   "./modules.js?v=117",
+  "./settings-studio.js?v=1",
   "./prescription-desk.html?v=101",
   "./assets/shifa-mark.svg?v=142",
   "./assets/shifa-mark.jpg"
