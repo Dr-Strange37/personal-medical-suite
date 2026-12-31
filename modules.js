@@ -236,9 +236,10 @@ async function blobToRecord(value){if(value instanceof Blob)return {__blob:true,
 async function recordFromBackup(value){if(value&&value.__blob)return new Blob([b64ToBytes(value.data)],{type:value.type||"application/octet-stream"});return value}
 async function deriveBackupKey(pass,salt){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 function downloadFile(name,content){const url=URL.createObjectURL(new Blob([content],{type:"application/json"}));const a=node("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function isPrescriptionDesignKey(key){return key==="rx-head"||key==="rx-layout"||key==="rx-patient-layout"||key==="rx-pads"||key.startsWith("rx-t-")||/logo|header|footer|layout|position/i.test(key)}
 function readPrescriptionDeskStorage(){
  const snapshot={};
- try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith("rx-"))snapshot[key]=localStorage.getItem(key)}}
+ try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&isPrescriptionDesignKey(key))snapshot[key]=localStorage.getItem(key)}}
  catch(error){throw Error("Could not read Prescription Desk settings for backup: "+error.message)}
  return snapshot;
 }
@@ -247,7 +248,7 @@ function restorePrescriptionDeskStorage(snapshot){
  const previous=readPrescriptionDeskStorage();
  const apply=values=>{
   for(const key of Object.keys(readPrescriptionDeskStorage()))localStorage.removeItem(key);
-  Object.entries(values).forEach(([key,value])=>{if(!key.startsWith("rx-")||typeof value!=="string")throw Error("Invalid Prescription Desk setting: "+key);localStorage.setItem(key,value)});
+  Object.entries(values).forEach(([key,value])=>{if(!isPrescriptionDesignKey(key)||typeof value!=="string")throw Error("Invalid Prescription Desk setting: "+key);localStorage.setItem(key,value)});
  };
  try{apply(snapshot)}
  catch(error){try{apply(previous)}catch(rollbackError){console.error("Prescription Desk storage rollback failed",rollbackError)}throw Error("Could not restore Prescription Desk settings: "+error.message)}
@@ -266,7 +267,7 @@ async function importPrescriptionSettings(file){
  if(!values||typeof values!=="object"||Array.isArray(values))throw Error("Settings file is incomplete.");
  const entries=Object.entries(values);
  if(entries.length>500)throw Error("Settings file contains too many entries.");
- for(const [key,value] of entries){if(!key.startsWith("rx-")||typeof value!=="string")throw Error("Invalid Prescription Desk setting: "+key)}
+ for(const [key,value] of entries){if(!isPrescriptionDesignKey(key)||typeof value!=="string")throw Error("Invalid Prescription Desk setting: "+key)}
  const allowedMetaKeys=["practiceProfile","chamberProfiles"],metaRows=payload.appMeta;
  if(!Array.isArray(metaRows)||metaRows.some(row=>!row||!allowedMetaKeys.includes(row.key))||new Set(metaRows.map(row=>row.key)).size!==metaRows.length)throw Error("Invalid chamber/profile settings in this file.");
  const previousDesk=readPrescriptionDeskStorage(),previousMeta={};
