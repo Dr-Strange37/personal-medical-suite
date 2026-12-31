@@ -1,7 +1,7 @@
 (()=>{
 "use strict";
 const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
-const SW_CACHE_NAME="medical-suite-v157";
+const SW_CACHE_NAME="medical-suite-v158";
 let lastAppointmentNotice="";
 let ready=false, activePatient=null, signalDbReady;
 const dbReady=new Promise(resolve=>{signalDbReady=resolve});
@@ -179,7 +179,7 @@ async function renderPrescriptions(){
   frame=node("iframe","");
   frame.id="prescriptionDeskFrame";
   frame.title="প্রেসক্রিপশন ডেস্ক";
-  frame.src="./prescription-desk.html?v=92";
+  frame.src="./prescription-desk.html?v=93";
   frame.loading="eager";
   frame.style.cssText="display:block;width:100%;height:calc(100vh - 90px);min-height:850px;border:0;background:transparent";
   section.replaceChildren(frame);
