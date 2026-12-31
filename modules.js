@@ -1,7 +1,7 @@
 (()=>{
 "use strict";
 const DB_NAME="PersonalMedicalSuite", DB_VERSION=8;
-const SW_CACHE_NAME="medical-suite-v164";
+const SW_CACHE_NAME="medical-suite-v165";
 let lastAppointmentNotice="";
 let ready=false, activePatient=null, signalDbReady;
 const dbReady=new Promise(resolve=>{signalDbReady=resolve});
@@ -179,7 +179,7 @@ async function renderPrescriptions(){
   frame=node("iframe","");
   frame.id="prescriptionDeskFrame";
   frame.title="প্রেসক্রিপশন ডেস্ক";
-  frame.src="./prescription-desk.html?v=99";
+  frame.src="./prescription-desk.html?v=100";
   frame.loading="eager";
   frame.style.cssText="display:block;width:100%;height:calc(100vh - 90px);min-height:850px;border:0;background:transparent";
   section.replaceChildren(frame);
@@ -236,25 +236,45 @@ async function blobToRecord(value){if(value instanceof Blob)return {__blob:true,
 async function recordFromBackup(value){if(value&&value.__blob)return new Blob([b64ToBytes(value.data)],{type:value.type||"application/octet-stream"});return value}
 async function deriveBackupKey(pass,salt){const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])}
 function downloadFile(name,content){const url=URL.createObjectURL(new Blob([content],{type:"application/json"}));const a=node("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function readPrescriptionDeskStorage(){
+ const snapshot={};
+ try{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith("rx-"))snapshot[key]=localStorage.getItem(key)}}
+ catch(error){throw Error("Could not read Prescription Desk settings for backup: "+error.message)}
+ return snapshot;
+}
+function restorePrescriptionDeskStorage(snapshot){
+ if(!snapshot||typeof snapshot!=="object"||Array.isArray(snapshot))throw Error("Prescription Desk backup data is invalid");
+ const previous=readPrescriptionDeskStorage();
+ const apply=values=>{
+  for(const key of Object.keys(readPrescriptionDeskStorage()))localStorage.removeItem(key);
+  Object.entries(values).forEach(([key,value])=>{if(!key.startsWith("rx-")||typeof value!=="string")throw Error("Invalid Prescription Desk setting: "+key);localStorage.setItem(key,value)});
+ };
+ try{apply(snapshot)}
+ catch(error){try{apply(previous)}catch(rollbackError){console.error("Prescription Desk storage rollback failed",rollbackError)}throw Error("Could not restore Prescription Desk settings: "+error.message)}
+}
 async function exportEncryptedBackup(pass){
  const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments","appMeta"];
  const data={};for(const name of names){data[name]=(await getAll(name)).map(async x=>{const y={...x};if(y.blob)y.blob=await blobToRecord(y.blob);return y});data[name]=await Promise.all(data[name])}
- const payload={format:"PersonalMedicalSuiteEncryptedBackup",version:1,createdAt:new Date().toISOString(),stores:data};
+ const payload={format:"PersonalMedicalSuiteEncryptedBackup",version:2,createdAt:new Date().toISOString(),stores:data,prescriptionDeskStorage:readPrescriptionDeskStorage()};
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(pass,salt);
  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(payload)));
- const envelope={format:"PMS-ENCRYPTED-BACKUP",version:1,iterations:310000,salt:await bytesToB64(salt),iv:await bytesToB64(iv),ciphertext:await bytesToB64(cipher)};
+ const envelope={format:"PMS-ENCRYPTED-BACKUP",version:2,iterations:310000,salt:await bytesToB64(salt),iv:await bytesToB64(iv),ciphertext:await bytesToB64(cipher)};
  downloadFile("personal-medical-suite-backup-"+today()+".pmsbackup",JSON.stringify(envelope));
 }
 async function restoreEncryptedBackup(file,pass){
- const envelope=JSON.parse(await file.text());if(envelope.format!=="PMS-ENCRYPTED-BACKUP"||envelope.version!==1)throw Error("Unsupported backup format");
+ const envelope=JSON.parse(await file.text());if(envelope.format!=="PMS-ENCRYPTED-BACKUP"||![1,2].includes(envelope.version))throw Error("Unsupported backup format");
  const key=await deriveBackupKey(pass,b64ToBytes(envelope.salt));let plain;
  try{plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64ToBytes(envelope.iv)},key,b64ToBytes(envelope.ciphertext))}catch(e){throw Error("Incorrect passphrase or damaged backup")}
- const payload=JSON.parse(new TextDecoder().decode(plain));if(payload.format!=="PersonalMedicalSuiteEncryptedBackup"||payload.version!==1||!payload.stores)throw Error("Backup contents are invalid");
+ const payload=JSON.parse(new TextDecoder().decode(plain));if(payload.format!=="PersonalMedicalSuiteEncryptedBackup"||![1,2].includes(payload.version)||!payload.stores)throw Error("Backup contents are invalid");
  const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments","appMeta"];
  for(const name of names){if(!Array.isArray(payload.stores[name])){if(name==="payments"||name==="appMeta")payload.stores[name]=[];else throw Error("Backup is missing "+name)}}
  const restored={};for(const name of names)restored[name]=await Promise.all(payload.stores[name].map(async x=>{const y={...x};if(y.blob)y.blob=await recordFromBackup(y.blob);return y}));
- if(!confirm("Restore this encrypted backup? Existing patient, visit, clinical and module records on this device will be replaced. This cannot be undone."))return false;
- await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
+ if(!confirm("Restore this encrypted backup? Existing patient, visit, clinical, module records and Prescription Desk settings on this device will be replaced. This cannot be undone."))return false;
+ const previousDesk=readPrescriptionDeskStorage(),hasDeskSnapshot=payload.version>=2&&payload.prescriptionDeskStorage&&typeof payload.prescriptionDeskStorage==="object";
+ if(hasDeskSnapshot)restorePrescriptionDeskStorage(payload.prescriptionDeskStorage);
+ try{
+  await new Promise((resolve,reject)=>{const tx=db.transaction(names,"readwrite");names.forEach(name=>{const store=tx.objectStore(name);store.clear();restored[name].forEach(record=>store.put(record))});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Restore aborted"))});
+ }catch(error){if(hasDeskSnapshot)try{restorePrescriptionDeskStorage(previousDesk)}catch(rollbackError){console.error("Backup rollback failed",rollbackError)}throw error}
  await renderAll();if(typeof refresh==="function")refresh();return true;
 }
 
@@ -308,7 +328,7 @@ function renderBackupSettings(){
   const frame=$("prescriptionDeskFrame");
   if(event.origin!==location.origin||!frame||event.source!==frame.contentWindow)return;
   const message=event.data||{},id=message.id,action=message.action,payload=message.payload||{};
-  if(!id||typeof action!=="string"||!action.startsWith("drugdb:"))return;
+  if(!id||typeof action!=="string"||(!action.startsWith("drugdb:")&&!action.startsWith("rx:")))return;
   try{
    if(!ready){const opened=await dbReady;if(!opened||!db)throw Error("The local medicine database is not ready yet. Please retry.");}
    let result;
@@ -338,7 +358,25 @@ function renderBackupSettings(){
     result=await save("medicines",{...(payload.id!=null&&payload.id!==""?{id:payload.id}:{}),generic:String(payload.generic).trim(),brand:String(payload.brand||"").trim(),strength:String(payload.strength||"").trim(),form:String(payload.form||"").trim(),manufacturer:String(payload.manufacturer||"").trim(),price:String(payload.price||"").trim(),defaultDose:String(payload.defaultDose||"").trim(),defaultMeal:String(payload.defaultMeal||"").trim(),source:String(payload.source||"").trim(),createdAt:new Date().toISOString()});
    }else if(action==="drugdb:delete"){await remove("medicines",payload.id);result=true}
    else if(action==="drugdb:personal")result=await getAll("medicines");
-   else throw Error("Unsupported drug database action.");
+   else if(action==="rx:save"||action==="rx:sync"){
+    const records=action==="rx:save"?[payload.record]:Array.isArray(payload.records)?payload.records:[];
+    const patients=await getAll("patients");
+    const normal=value=>String(value||"").trim().toLowerCase();
+    const phone=value=>String(value||"").replace(/\D/g,"");
+    let saved=0;
+    for(const raw of records){
+     if(!raw||typeof raw!=="object"||!raw.id)continue;
+     const mobile=phone(raw.mobile),name=normal(raw.name);
+     const byPhone=mobile?patients.filter(p=>phone(p.phone)===mobile):[];
+     const byName=name?patients.filter(p=>normal(p.name)===name):[];
+     const matched=byPhone.length===1?byPhone[0]:(!mobile&&byName.length===1?byName[0]:null);
+     const record={...raw,source:"Prescription Desk",patientId:matched?matched.id:null,patientName:matched?.name||String(raw.name||""),updatedAt:new Date().toISOString()};
+     await save("prescriptions",record);saved++;
+    }
+    result={saved};await updateDashboard();
+   }else if(action==="rx:delete"){
+    await remove("prescriptions",payload.id);result=true;await updateDashboard();
+   }else throw Error("Unsupported database action.");
    event.source.postMessage({id,ok:true,result},location.origin);
   }catch(error){event.source.postMessage({id,ok:false,error:error.message||String(error)},location.origin)}
  });

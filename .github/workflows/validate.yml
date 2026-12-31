@@ -62,6 +62,10 @@ jobs:
           const hasModulesScript = source => /["']\.\/modules\.js(?:\?[^"']*)?["']/.test(source);
           if (!hasModulesScript(sw) || !hasModulesScript(index)) throw new Error('App modules must be loaded and precached');
           if (!manifest.icons || !manifest.icons.length || manifest.icons.some(icon => !sw.includes('"' + icon.src + '"'))) throw new Error('Every PWA manifest icon must be precached by the service worker');
+          if (!index.includes('apple-mobile-web-app-capable') || !index.includes('apple-mobile-web-app-status-bar-style')) throw new Error('iOS Home Screen app metadata is missing');
+          if (!modules.includes('readPrescriptionDeskStorage') || !modules.includes('restorePrescriptionDeskStorage')) throw new Error('Prescription Desk settings are not included in encrypted backup');
+          if (!modules.includes('rx:sync') || !modules.includes('rx:save') || !modules.includes('rx:delete')) throw new Error('Prescription Desk database bridge is incomplete');
+          if (!prescriptionDesk.includes('separate positions') || !prescriptionDesk.includes('new Image()')) throw new Error('iOS-compatible multi-logo import/placement is missing');
           let total = 0, chunks = 0;
           for (const group of dataManifest.systems) {
             let count = 0;
