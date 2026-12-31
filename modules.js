@@ -252,6 +252,40 @@ function restorePrescriptionDeskStorage(snapshot){
  try{apply(snapshot)}
  catch(error){try{apply(previous)}catch(rollbackError){console.error("Prescription Desk storage rollback failed",rollbackError)}throw Error("Could not restore Prescription Desk settings: "+error.message)}
 }
+async function exportPrescriptionSettings(){
+ const allowedMetaKeys=["practiceProfile","chamberProfiles"];
+ const appMeta=[];
+ for(const key of allowedMetaKeys){const value=await getMeta(key);if(value)appMeta.push(value)}
+ const payload={format:"ShifaPrescriptionSettings",version:1,createdAt:new Date().toISOString(),prescriptionDeskStorage:readPrescriptionDeskStorage(),appMeta};
+ downloadFile("shifa-prescription-settings-"+today()+".shifasettings.json",JSON.stringify(payload,null,2));
+}
+async function importPrescriptionSettings(file){
+ const payload=JSON.parse(await file.text());
+ if(!payload||payload.format!=="ShifaPrescriptionSettings"||payload.version!==1)throw Error("এটি Shifa Prescription Settings ফাইল নয় বা ফাইলের version সমর্থিত নয়।");
+ const values=payload.prescriptionDeskStorage;
+ if(!values||typeof values!=="object"||Array.isArray(values))throw Error("Settings file is incomplete.");
+ const entries=Object.entries(values);
+ if(entries.length>500)throw Error("Settings file contains too many entries.");
+ for(const [key,value] of entries){if(!key.startsWith("rx-")||typeof value!=="string")throw Error("Invalid Prescription Desk setting: "+key)}
+ const allowedMetaKeys=["practiceProfile","chamberProfiles"],metaRows=payload.appMeta;
+ if(!Array.isArray(metaRows)||metaRows.some(row=>!row||!allowedMetaKeys.includes(row.key))||new Set(metaRows.map(row=>row.key)).size!==metaRows.length)throw Error("Invalid chamber/profile settings in this file.");
+ const previousDesk=readPrescriptionDeskStorage(),previousMeta={};
+ for(const key of allowedMetaKeys)previousMeta[key]=await getMeta(key);
+ if(!confirm("শুধু Prescription Desk-এর নাম, Chamber, Header/Footer, Logo, Layout, Templates এবং Practice/Chamber Profile settings Import হবে। Patient বা prescription records পরিবর্তন হবে না। এই ডিভাইসের বর্তমান settings প্রতিস্থাপিত হবে। Continue?"))return false;
+ restorePrescriptionDeskStorage(values);
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("appMeta","readwrite"),store=tx.objectStore("appMeta"),incoming=new Map(metaRows.map(row=>[row.key,row]));
+   allowedMetaKeys.forEach(key=>incoming.has(key)?store.put(incoming.get(key)):store.delete(key));
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Settings import aborted"));
+  });
+ }catch(error){
+  try{restorePrescriptionDeskStorage(previousDesk)}catch(rollbackError){console.error("Settings import rollback failed",rollbackError)}
+  try{await new Promise((resolve,reject)=>{const tx=db.transaction("appMeta","readwrite"),store=tx.objectStore("appMeta");allowedMetaKeys.forEach(key=>previousMeta[key]?store.put(previousMeta[key]):store.delete(key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Settings rollback aborted"))})}catch(rollbackError){console.error("Practice profile rollback failed",rollbackError)}
+  throw error;
+ }
+ return entries.length;
+}
 async function exportEncryptedBackup(pass){
  const names=["patients","visits","clinicalRecords","appointments","prescriptions","medicines","investigations","reports","followups","payments","appMeta"];
  const data={};for(const name of names){data[name]=(await getAll(name)).map(async x=>{const y={...x};if(y.blob)y.blob=await blobToRecord(y.blob);return y});data[name]=await Promise.all(data[name])}
@@ -310,7 +344,17 @@ function renderPracticeSettings(){
  form.addEventListener("submit",async e=>{e.preventDefault();const value={key:"practiceProfile",doctor:$("spDoctor").value.trim(),qualification:$("spQualification").value.trim(),bmdc:$("spBmdc").value.trim(),chamber:$("spChamber").value.trim(),address:$("spAddress").value.trim(),phone:$("spPhone").value.trim(),padHeader:$("spPadHeader").value.trim(),footer:$("spFooter").value.trim(),updatedAt:new Date().toISOString()};try{await setMeta(value);status.textContent="Practice profile saved. New prescriptions will use these details by default."}catch(error){status.textContent="Could not save profile: "+error.message}});
 }
 function renderBackupSettings(){
- const section=$("settings");if(!section||section.querySelector("#backupPanel"))return;
+ const section=$("settings");if(!section)return;
+ if(!section.querySelector("#settingsTransferPanel")){
+  const transfer=panel("Prescription settings transfer","Move Primary, My Prescription, Chamber, Logo, Header/Footer, Templates and Layout settings between Safari and the Home Screen app. This file does not contain patient records.");
+  transfer.id="settingsTransferPanel";
+  const exportButton=btn("Export prescription settings","primary",async()=>{try{await exportPrescriptionSettings();msg(transfer,"Settings file exported. Import this file in the other Shifa app/browser.")}catch(error){msg(transfer,"Export failed: "+error.message)}});
+  const file=node("input");file.type="file";file.accept=".shifasettings.json,.json,application/json";file.style.cssText="display:block;width:100%;margin:12px 0";
+  const importButton=btn("Import selected settings","secondary",async()=>{if(!file.files[0]){msg(transfer,"আগে Safari থেকে Export করা settings file নির্বাচন করুন।");return}try{const count=await importPrescriptionSettings(file.files[0]);if(count!==false){alert("Settings Import সফল হয়েছে। Shifa এখন reload হবে।");location.reload()}}catch(error){msg(transfer,"Import failed: "+error.message)}});
+  transfer.append(node("p","subtle","প্রথমে Safari-তে Export করুন। এরপর একই ফাইল Home Screen app-এ Import করুন। এটি সম্পূর্ণ offline-এ কাজ করবে।"),exportButton,file,importButton,node("p","notice","Import করলে শুধু Settings প্রতিস্থাপিত হবে; Patient, Prescription ও অন্যান্য records অক্ষত থাকবে।"));
+  section.append(transfer);
+ }
+ if(section.querySelector("#backupPanel"))return;
  const c=panel("Encrypted backup & restore","AES-256-GCM encrypted backup file");
  c.id="backupPanel";
  const p=node("p","subtle","Create a password-encrypted backup of patient, clinical, prescription, appointment, payment, investigation, follow-up and report data. The backup password is not stored. Keep it safe; it cannot be recovered.");
