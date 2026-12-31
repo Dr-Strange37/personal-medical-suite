@@ -65,6 +65,8 @@ jobs:
           if (!index.includes('apple-mobile-web-app-capable') || !index.includes('apple-mobile-web-app-status-bar-style')) throw new Error('iOS Home Screen app metadata is missing');
           if (!modules.includes('readPrescriptionDeskStorage') || !modules.includes('restorePrescriptionDeskStorage')) throw new Error('Prescription Desk settings are not included in encrypted backup');
           if (!modules.includes('rx:sync') || !modules.includes('rx:save') || !modules.includes('rx:delete')) throw new Error('Prescription Desk database bridge is incomplete');
+          if (!modules.includes('ShifaPrescriptionSettings') || !modules.includes('exportPrescriptionSettings') || !modules.includes('importPrescriptionSettings') || !modules.includes('Import selected settings') || !modules.includes('Export prescription settings')) throw new Error('Offline Prescription Desk settings transfer is incomplete');
+          if (!modules.includes('prescriptionDeskStorage') || !modules.includes('practiceProfile') || !modules.includes('chamberProfiles')) throw new Error('Settings transfer is missing chamber/layout profile data');
           if (!prescriptionDesk.includes('separate positions') || !prescriptionDesk.includes('new Image()')) throw new Error('iOS-compatible multi-logo import/placement is missing');
           let total = 0, chunks = 0;
           for (const group of dataManifest.systems) {
