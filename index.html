@@ -514,5 +514,6 @@ document.getElementById("visitDate").value=new Date().toISOString().slice(0,10);
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>registration.update()).catch(error=>console.error("Offline setup failed:",error)))}
 </script>
 <script src="./modules.js?v=117"></script>
+<script src="./settings-studio.js?v=1"></script>
 </body>
 </html>
