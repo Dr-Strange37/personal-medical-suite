@@ -1226,7 +1226,7 @@ async function importShifaClinicalTemplates(){
   }
   if(!Object.prototype.hasOwnProperty.call(advice,name)){
    const items=Array.isArray(row.advice_items)?row.advice_items.map(v=>String(v||'').trim()).filter(Boolean):[];
-   if(items.length){advice[name]=items.join('\\n');adviceAdded++;}
+   if(items.length){advice[name]=items.join('\n');adviceAdded++;}
   }
  });
  if(!store('rx-t-drug',drugs)||!store('rx-t-advice',advice))throw new Error('Could not save the clinical templates to local storage');
