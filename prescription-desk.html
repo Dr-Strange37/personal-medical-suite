@@ -1194,8 +1194,48 @@ window.addEventListener("load",schedulePrescriptionHeight);
 window.addEventListener("resize",schedulePrescriptionHeight);
 schedulePrescriptionHeight();
 window.addEventListener("storage",event=>{if(event.key==="pms-theme")applyDeskTheme()});
+async function importShifaClinicalTemplates(){
+ const marker='shifa-clinical-template-db-v1';
+ if(localStorage.getItem(marker)==='done')return {skipped:true};
+ const paths=[
+  './data/shifa-clinical-templates.json.gz.b64',
+  './data/shifa-clinical-templates-part2.b64',
+  './data/shifa-clinical-templates-part3.b64',
+  './data/shifa-clinical-templates-part4.b64'
+ ];
+ const parts=await Promise.all(paths.map(async path=>{
+  const response=await fetch(path,{cache:'no-cache'});
+  if(!response.ok)throw new Error('Could not load '+path+' ('+response.status+')');
+  return (await response.text()).trim();
+ }));
+ const binary=atob(parts.join(''));
+ const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const payload=await new Response(stream).json();
+ if(!Array.isArray(payload.templates))throw new Error('Invalid Shifa clinical template database');
+ const drugs=Object.fromEntries(templateEntries('drug'));
+ const advice=Object.fromEntries(templateEntries('advice'));
+ let drugAdded=0,adviceAdded=0;
+ payload.templates.forEach(row=>{
+  const name=String(row?.disease_name||'').trim();
+  if(!name)return;
+  if(!Object.prototype.hasOwnProperty.call(drugs,name)){
+   const items=Array.isArray(row.drug_items)?row.drug_items.map(v=>String(v||'').trim()).filter(Boolean):[];
+   if(items.length){drugs[name]={schema:2,meds:items};drugAdded++;}
+  }
+  if(!Object.prototype.hasOwnProperty.call(advice,name)){
+   const items=Array.isArray(row.advice_items)?row.advice_items.map(v=>String(v||'').trim()).filter(Boolean):[];
+   if(items.length){advice[name]=items.join('\\n');adviceAdded++;}
+  }
+ });
+ if(!store('rx-t-drug',drugs)||!store('rx-t-advice',advice))throw new Error('Could not save the clinical templates to local storage');
+ localStorage.setItem(marker,'done');
+ return {drugAdded,adviceAdded};
+}
 fresh();
 renderTemplatePanel();
+importShifaClinicalTemplates().then(result=>{if(result.drugAdded||result.adviceAdded)renderTemplatePanel();console.info('Shifa clinical templates imported:',result)}).catch(error=>console.warn('Shifa clinical template import pending:',error));
 if(parent!==window)window.addEventListener('load',()=>setTimeout(()=>rpc('rx:sync',{records:load('rx-records',[])}).catch(error=>console.warn('Prescription history sync pending:',error)),500),{once:true});
 </script>
 
