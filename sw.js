@@ -1,4 +1,4 @@
-const CACHE_VERSION = "v176";
+const CACHE_VERSION = "v177";
 const CACHE_NAME = `medical-suite-${CACHE_VERSION}`;
 const APP_FILES = [
   "./",
@@ -7,9 +7,13 @@ const APP_FILES = [
   "./sw.js",
   "./modules.js?v=118",
   "./settings-studio.js?v=1",
-  "./prescription-desk.html?v=102",
+  "./prescription-desk.html?v=103",
   "./assets/shifa-mark.svg?v=142",
-  "./assets/shifa-mark.jpg"
+  "./assets/shifa-mark.jpg",
+  "./data/shifa-clinical-templates.json.gz.b64",
+  "./data/shifa-clinical-templates-part2.b64",
+  "./data/shifa-clinical-templates-part3.b64",
+  "./data/shifa-clinical-templates-part4.b64"
 ];
 const APP_SCOPE = new URL("./", self.registration.scope);
 const INDEX_URL = new URL("./index.html", APP_SCOPE).href;
